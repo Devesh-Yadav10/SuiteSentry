@@ -18,7 +18,16 @@ def tag(node):
 
 def inventory(path):
     path = Path(path)
-    files = sorted(path.rglob("*.xml")) if path.is_dir() else [path]
+    if path.is_dir():
+        # One scan, suffix compared ignoring case: .XML counts, a folder
+        # named x.XML and a file like report.xml.bak do not, and no file
+        # is seen twice on a case-insensitive filesystem.
+        files = sorted(
+            item for item in path.rglob("*")
+            if item.is_file() and item.suffix.lower() == ".xml"
+        )
+    else:
+        files = [path]
     if not files:
         raise ValueError(f"{path}: no XML reports")
     tests = defaultdict(set)

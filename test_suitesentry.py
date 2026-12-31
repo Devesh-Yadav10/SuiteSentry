@@ -67,3 +67,24 @@ class Tests(unittest.TestCase):
 
     def test_existing_skip(self):
         self.assertEqual(self.run_cli(self.after, self.after), 0)
+
+    def test_uppercase_xml_extension_in_directory(self):
+        nested = self.folder / "shard"
+        nested.mkdir()
+        (nested / "upper.XML").write_text(
+            '<testsuite><testcase classname="Cart" name="coupon"/></testsuite>')
+        (self.folder / "mixed.Xml").write_text(
+            '<testsuite><testcase classname="Cart" name="tax"/></testsuite>')
+        (self.folder / "lower.xml").write_text(
+            '<testsuite><testcase classname="Cart" name="refund"/></testsuite>')
+        # Same test again in another mixed-case file: still one entry.
+        (nested / "again.XML").write_text(
+            '<testsuite><testcase classname="Cart" name="coupon"/></testsuite>')
+        # A directory ending in .XML and an unrelated suffix are not reports.
+        (self.folder / "not-a-report.XML").mkdir()
+        (self.folder / "stale.xml.bak").write_text("<testsuite/>")
+        self.assertEqual(inventory(self.folder), {
+            ("Cart", "coupon"): {"ran"},
+            ("Cart", "tax"): {"ran"},
+            ("Cart", "refund"): {"ran"},
+        })

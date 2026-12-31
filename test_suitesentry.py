@@ -38,6 +38,17 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.run_cli(self.before, self.file), 1)
         self.assertIn("missing: 3", self.out.getvalue())
 
+    def test_label_for_missing_classname(self):
+        self.file.write_text('<testsuite><testcase name="refund"/>'
+                             '<testcase classname="Cart" name="tax"/></testsuite>')
+        empty = self.folder / "empty.xml"
+        empty.write_text("<testsuite/>")
+        self.assertEqual(self.run_cli(self.file, empty), 1)
+        self.assertIn("  <no classname> :: 'refund'\n  'Cart' :: 'tax'\n", self.out.getvalue())
+        self.assertEqual(self.run_cli(self.file, empty, "--json"), 1)
+        self.assertEqual(json.loads(self.out.getvalue())["missing"],
+                         [{"classname": "", "name": "refund"}, {"classname": "Cart", "name": "tax"}])
+
     def test_invalid(self):
         for body in ("<bad>", "<doc/>", "<testsuite><testcase/></testsuite>",
                      "<!DOCTYPE testsuite><testsuite/>", "<testsuite/>"):

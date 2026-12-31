@@ -88,7 +88,8 @@ def main(argv=None):
         for category in ("missing", "newly_skipped", "added", "mixed"):
             print(f"{category}: {len(result[category])}")
             for item in result[category]:
-                print("  " + ascii(item["classname"]) + " :: " + ascii(item["name"]))
+                classname = ascii(item["classname"]) if item["classname"] else "<no classname>"
+                print("  " + classname + " :: " + ascii(item["name"]))
     return int(not args.report_only and bool(result["missing"] or result["newly_skipped"]))
 
 

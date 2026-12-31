@@ -45,7 +45,7 @@ Each input accepts a file or a directory searched recursively for *.xml. Use ded
 
 ## How matching works
 
-The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
+The exact pair (classname, name) identifies a test. Missing class names become empty strings, and the text output shows them as `<no classname>`. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
 
 An empty current testsuite reports all baseline identities as missing. An empty directory is an input error. Only conventional testcase elements and direct skipped, error and failure children are interpreted. No schema validation. XML is parsed in memory. Use bounded, trusted artifacts and avoid publishing reports containing sensitive test names.
 

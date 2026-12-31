@@ -1,0 +1,67 @@
+# Verify a complete JUnit run
+
+Use Python 3.10 or later. From the checkout, install with `python -m pip install .`.
+Keep each platform and test selection separate. Start with a trusted default-branch run.
+
+## Create a baseline
+
+```sh
+suitesentry-baseline examples/before baseline.xml
+suitesentry baseline.xml examples/after --report-only
+```
+
+The snapshot preserves test identities and execution states, including mixed copies.
+It omits logs and timings, but names can still contain sensitive data. Store it
+outside report directories. The command refuses to replace an existing file.
+Use a new filename for each update, compare against the previous baseline, then
+review removals before promoting the snapshot. Never refresh it from an untrusted PR.
+
+## Verify shard downloads
+
+```sh
+printf 'one.xml\ntwo.xml\n' > expected.txt
+suitesentry baseline.xml examples/after --manifest expected.txt --json
+```
+
+This exits 1 because the example loses coverage. An absent listed file gives 2,
+even in report-only mode. Supply one exact, case-sensitive path per line, relative
+to the current directory of reports, using forward slashes. Generate the list
+from your build matrix before downloading artifacts. Extra XML files are also
+compared. A present empty testsuite is valid. Missing files, malformed XML,
+absolute paths and parent traversal are input errors.
+
+## GitHub Actions
+
+After checkout and downloading reports, run on a Linux runner with Python 3.10+.
+Replace the placeholder with a reviewed SuiteSentry commit SHA. For a checkout
+of SuiteSentry itself use `uses: ./`.
+
+```yaml
+- uses: Devesh-Yadav10/SuiteSentry@REVIEWED_COMMIT_SHA
+  with:
+    baseline: ci/baseline.xml
+    current: target/surefire-reports
+    manifest: ci/expected.txt
+    report-only: 'true'
+```
+
+The manifest is optional. The action appends counts to the job summary and
+exports `missing` and `newly_skipped` step outputs. It never puts test names in
+the summary. Omit report-only to fail on loss. Invalid input always fails.
+
+## Initial performance measurements
+
+Single local samples on CPython 3.12.16, Linux x86-64, with tracemalloc enabled.
+Each timed sample reads the same synthetic directory twice and compares
+both inventories. Input generation is excluded. Every test is a self-closing
+testcase with classname C and a unique name t0, t1, … distributed round-robin.
+Both inventories remain in memory until comparison finishes.
+
+| Tests | XML files | Wall time (s) | Peak traced Python allocations (MiB) |
+|---:|---:|---:|---:|
+| 10,000 | 1 | 0.417 | 10.0 |
+| 10,000 | 10 | 0.390 | 7.5 |
+| 100,000 | 1 | 4.414 | 107.0 |
+| 100,000 | 10 | 4.454 | 78.9 |
+
+Use these to size a first trial. They are neither CI thresholds nor total process memory.

@@ -29,6 +29,8 @@ mixed: 0
 
 ## Use in CI
 
+[Create a baseline, verify expected shards and use the GitHub Action](docs/ci.md)
+
 Save XML artifacts from a trusted complete run of your default branch. Download them into a separate directory from the current run. Gather all shards for the same platform and test selection before comparing. Start with --report-only while checking for expected differences.
 
 ```sh

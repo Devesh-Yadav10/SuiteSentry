@@ -16,3 +16,18 @@ jobs:
       - run: python -m unittest -v
       - run: python -m pip install .
       - run: suitesentry examples/before examples/after --report-only --json
+      - name: Snapshot the bundled baseline
+        run: |
+          suitesentry-baseline examples/before "$RUNNER_TEMP/baseline.xml"
+          printf 'one.xml\ntwo.xml\n' > "$RUNNER_TEMP/shards.txt"
+      - uses: ./
+        id: sample
+        with:
+          baseline: ${{ runner.temp }}/baseline.xml
+          current: examples/after
+          manifest: ${{ runner.temp }}/shards.txt
+          report-only: 'true'
+      - name: Verify Action outputs
+        run: |
+          test "${{ steps.sample.outputs.missing }}" = 1
+          test "${{ steps.sample.outputs.newly_skipped }}" = 1

@@ -21,10 +21,11 @@ def inventory(path):
     if path.is_dir():
         # One scan, suffix compared ignoring case: .XML counts, a folder
         # named x.XML and a file like report.xml.bak do not, and no file
-        # is seen twice on a case-insensitive filesystem.
+        # is seen twice on a case-insensitive filesystem. The suffix goes
+        # first, so logs and screenshots need no look at the disk.
         files = sorted(
             item for item in path.rglob("*")
-            if item.is_file() and item.suffix.lower() == ".xml"
+            if item.suffix.lower() == ".xml" and item.is_file()
         )
     else:
         files = [path]

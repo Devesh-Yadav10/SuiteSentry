@@ -1,6 +1,6 @@
 # Verify a complete JUnit run
 
-Use Python 3.10 or later. From the checkout, install with `python -m pip install .`.
+Use Python 3.10 or later. Install the published CLI with `python -m pip install suitesentry`, or use `python -m pip install .` from a source checkout.
 Keep each platform and test selection separate. Start with a trusted default-branch run.
 
 ## Create a baseline
@@ -33,11 +33,11 @@ absolute paths and parent traversal are input errors.
 ## GitHub Actions
 
 After checkout and downloading reports, run on a Linux runner with Python 3.10+.
-Replace the placeholder with a reviewed SuiteSentry commit SHA. For a checkout
+The example pins the reviewed commit for v0.1.0. For an unreleased local checkout
 of SuiteSentry itself use `uses: ./`.
 
 ```yaml
-- uses: Devesh-Yadav10/SuiteSentry@REVIEWED_COMMIT_SHA
+- uses: Devesh-Yadav10/SuiteSentry@2ddb0b4884730ccf0adf638dc62417150f6509ce # v0.1.0
   with:
     baseline: ci/baseline.xml
     current: target/surefire-reports

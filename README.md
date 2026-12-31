@@ -43,6 +43,21 @@ Each input accepts a file or a directory searched recursively for *.xml. Use ded
 | 1 | Missing or newly skipped tests |
 | 2 | Invalid arguments, unreadable input, invalid XML or empty baseline |
 
+### Consume JSON in Python
+
+The [standard-library example](examples/consume_json.py) invokes the CLI with
+the current Python interpreter and reads JSON for exit codes 0 and 1. Invalid
+input (exit 2) is reported on stderr without trying to decode stdout. The
+example returns the original exit code, so CI still detects test loss.
+
+Try these from the repository root using the bundled synthetic reports:
+
+```sh
+python examples/consume_json.py examples/before examples/before  # exit 0
+python examples/consume_json.py examples/before examples/after   # exit 1, includes refund
+python examples/consume_json.py examples/before examples/not-present.xml  # exit 2
+```
+
 ## How matching works
 
 The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.

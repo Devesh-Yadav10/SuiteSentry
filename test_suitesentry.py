@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 from suitesentry import main, inventory, compare
 
@@ -138,3 +139,21 @@ class Tests(unittest.TestCase):
             ("Cart", "tax"): {"ran"},
             ("Cart", "refund"): {"ran"},
         })
+
+    def test_only_xml_names_are_checked_as_files(self):
+        nested = self.folder / "nested"
+        nested.mkdir()
+        (nested / "Run.XML").write_text('<testsuite><testcase name="x"/></testsuite>')
+        (self.folder / "results.xml").mkdir()
+        for name in ("run.log", "screen.png", "report.xml.bak"):
+            (nested / name).write_text("")
+        checked = []
+        is_file = Path.is_file
+
+        def record(path, **options):
+            checked.append(path.name)
+            return is_file(path, **options)
+
+        with patch.object(Path, "is_file", record):
+            self.assertEqual(inventory(self.folder), {("", "x"): {"ran"}})
+        self.assertEqual(sorted(checked), ["Run.XML", "results.xml"])

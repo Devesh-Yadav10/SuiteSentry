@@ -45,6 +45,19 @@ Each input accepts a file or a directory searched recursively for *.xml. Use ded
 | 1 | Missing or newly skipped tests |
 | 2 | Invalid arguments, unreadable input, invalid XML or empty baseline |
 
+### Markdown CI summary
+
+Use `--markdown` for counts and up to five example identities per result
+category. It is mutually exclusive with `--json` and preserves the same exit
+codes, including `--report-only`.
+
+```sh
+python suitesentry.py reports/baseline reports/current --markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+Use only reports whose test names are safe to include in your workflow
+summary.
+
 ### Consume JSON in Python
 
 The [standard-library example](examples/consume_json.py) invokes the CLI with

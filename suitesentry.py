@@ -74,6 +74,7 @@ def main(argv=None):
     parser.add_argument("baseline", type=Path)
     parser.add_argument("current", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--compact-json", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
     runs = []
@@ -86,8 +87,11 @@ def main(argv=None):
             print(f"suitesentry: {side}: {exc}", file=sys.stderr)
             return 2
     result = compare(*runs)
-    if args.json:
-        print(json.dumps(result, indent=2))
+    if args.json or args.compact_json:
+        if args.compact_json:
+            print(json.dumps(result, separators=(",", ":")))
+        else:
+            print(json.dumps(result, indent=2))
     else:
         print(f"Unique tests: {result['baseline']} -> {result['current']}")
         for category in ("missing", "newly_skipped", "added", "mixed"):

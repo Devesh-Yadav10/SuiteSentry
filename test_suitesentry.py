@@ -157,3 +157,22 @@ class Tests(unittest.TestCase):
         with patch.object(Path, "is_file", record):
             self.assertEqual(inventory(self.folder), {("", "x"): {"ran"}})
         self.assertEqual(sorted(checked), ["Run.XML", "results.xml"])
+
+    def test_compact_json_is_one_line_and_equivalent_to_json(self):
+        self.assertEqual(self.run_cli(self.before, self.after, "--json"), 1)
+        expected = json.loads(self.out.getvalue())
+        self.assertEqual(self.run_cli(self.before, self.after, "--compact-json"), 1)
+        lines = self.out.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(json.loads(lines[0]), expected)
+        self.assertEqual(self.run_cli(self.before, self.after, "--json", "--compact-json"), 1)
+        self.assertEqual(len(self.out.getvalue().splitlines()), 1)
+        self.assertEqual(json.loads(self.out.getvalue()), expected)
+
+    def test_compact_json_exit_codes_and_invalid_input(self):
+        self.assertEqual(self.run_cli(self.before, self.after, "--compact-json", "--report-only"), 0)
+        self.assertEqual(len(self.out.getvalue().splitlines()), 1)
+        bad = self.folder / "broken.xml"
+        bad.write_text("<broken", encoding="utf-8")
+        self.assertEqual(self.run_cli(self.before, bad, "--compact-json"), 2)
+        self.assertEqual(self.out.getvalue(), "")

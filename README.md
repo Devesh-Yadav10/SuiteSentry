@@ -35,6 +35,10 @@ Save XML artifacts from a trusted complete run of your default branch. Download 
 python suitesentry.py reports/baseline reports/current --json
 ```
 
+For log collectors that capture one event per line, use `--compact-json` instead:
+it emits the same JSON object on a single line with the same exit codes. With
+both flags, `--compact-json` takes precedence over `--json`.
+
 Each input accepts a file or a directory searched recursively for *.xml. Use dedicated report directories. To install the console command from this checkout, run `python -m pip install .` in a virtual environment, then `suitesentry --help`.
 
 | Exit | Meaning |

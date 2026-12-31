@@ -46,6 +46,23 @@ class Tests(unittest.TestCase):
                 self.assertEqual(self.run_cli(self.file, self.after, "--report-only"), 2)
                 self.assertTrue(self.err.getvalue())
 
+    def test_malformed_shard_prevents_partial_json_report(self):
+        (self.folder / "a.xml").write_text('<testsuite><testcase classname="Cart" name="tax"/></testsuite>')
+        broken = self.folder / "z.xml"
+        broken.write_text('<testsuite><testcase classname="Cart" name="refund"/>')
+        args = (self.before, self.folder, "--json", "--report-only")
+
+        self.assertEqual(self.run_cli(*args), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn(broken.name, self.err.getvalue())
+
+        broken.write_text('<testsuite><testcase classname="Cart" name="refund"/></testsuite>')
+        self.assertEqual(self.run_cli(*args), 0)
+        self.assertEqual(self.err.getvalue(), "")
+        report = json.loads(self.out.getvalue())
+        self.assertEqual(report["current"], 2)
+        self.assertEqual(report["missing"], [{"classname": "Cart", "name": "coupon"}])
+
     def test_unknown_xml_encoding_has_a_safe_actionable_error(self):
         self.file.write_bytes(b'<?xml version="1.0" encoding="x-private-codec"?>'
                               b'<testsuite><testcase name="private-fixture"/></testsuite>')

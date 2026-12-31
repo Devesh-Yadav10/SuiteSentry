@@ -46,6 +46,21 @@ class Tests(unittest.TestCase):
                 self.assertEqual(self.run_cli(self.file, self.after, "--report-only"), 2)
                 self.assertTrue(self.err.getvalue())
 
+    def test_unknown_xml_encoding_has_a_safe_actionable_error(self):
+        self.file.write_bytes(b'<?xml version="1.0" encoding="x-private-codec"?>'
+                              b'<testsuite><testcase name="private-fixture"/></testsuite>')
+        self.assertEqual(self.run_cli(self.before, self.file, "--json"), 2)
+        error = self.err.getvalue()
+        self.assertIn(str(self.file), error)
+        self.assertIn("Unsupported XML encoding; export as UTF-8", error)
+        self.assertNotIn("private-fixture", error)
+        self.assertNotIn("x-private-codec", error)
+        self.assertEqual(self.out.getvalue(), "")
+        self.file.write_text("<testsuite><testcase>")
+        self.assertEqual(self.run_cli(self.before, self.file), 2)
+        self.assertIn(str(self.file), self.err.getvalue())
+        self.assertNotIn("Unsupported XML encoding", self.err.getvalue())
+
     def test_missing_input(self):
         for path in (self.file, self.folder):
             self.assertEqual(self.run_cli(self.before, path), 2)

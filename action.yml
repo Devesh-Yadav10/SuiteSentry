@@ -1,0 +1,33 @@
+name: SuiteSentry
+description: Compare JUnit test inventories and report missing or newly skipped tests
+inputs:
+  baseline:
+    description: Trusted baseline XML file or directory
+    required: true
+  current:
+    description: Current JUnit XML file or directory
+    required: true
+  manifest:
+    description: File listing expected current XML paths
+    default: ''
+  report-only:
+    description: Report losses without failing the job
+    default: 'false'
+outputs:
+  missing:
+    description: Number of missing tests
+    value: ${{ steps.compare.outputs.missing }}
+  newly_skipped:
+    description: Number of newly skipped tests
+    value: ${{ steps.compare.outputs.newly_skipped }}
+runs:
+  using: composite
+  steps:
+    - id: compare
+      shell: bash
+      env:
+        SS_BASELINE: ${{ inputs.baseline }}
+        SS_CURRENT: ${{ inputs.current }}
+        SS_MANIFEST: ${{ inputs.manifest }}
+        SS_REPORT_ONLY: ${{ inputs.report-only }}
+      run: python3 -I "${GITHUB_ACTION_PATH}/action_runner.py"

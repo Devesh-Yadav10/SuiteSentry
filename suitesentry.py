@@ -16,17 +16,40 @@ def tag(node):
     return node.tag.split("}")[-1]
 
 
-def inventory(path):
+def check_shards(directory, manifest):
+    """Check expected reports against the same discovery rules as inventory."""
+    if not directory.is_dir():
+        raise ValueError("--manifest requires a current report directory")
+    expected = manifest.read_text(encoding="utf-8-sig").splitlines()
+    if not expected:
+        raise ValueError(f"{manifest}: empty manifest")
+    for line, name in enumerate(expected, 1):
+        if (not name or name != name.strip() or "\\" in name or ":" in name
+                or any(part in {"", ".", ".."} for part in name.split("/"))
+                or Path(name).suffix.lower() != ".xml"):
+            raise ValueError(f"{manifest}: invalid relative XML path at line {line}")
+    root = directory.resolve()
+    discovered = {p.relative_to(directory).as_posix(): p for p in reports(directory)}
+    for name in expected:
+        if name not in discovered or not discovered[name].resolve().is_relative_to(root):
+            raise ValueError(f"missing or external shard: {name!r}")
+    for path in discovered.values():
+        if path.is_symlink() and not path.resolve().is_relative_to(root):
+            raise ValueError(f"external shard: {path.name!r}")
+    return sorted(discovered.values())
+
+
+def reports(path):
+    return (item for item in path.rglob("*")
+            if item.suffix.lower() == ".xml" and item.is_file())
+
+
+def inventory(path, *, manifest=None):
     path = Path(path)
-    if path.is_dir():
-        # One scan, suffix compared ignoring case: .XML counts, a folder
-        # named x.XML and a file like report.xml.bak do not, and no file
-        # is seen twice on a case-insensitive filesystem. The suffix goes
-        # first, so logs and screenshots need no look at the disk.
-        files = sorted(
-            item for item in path.rglob("*")
-            if item.suffix.lower() == ".xml" and item.is_file()
-        )
+    if manifest is not None:
+        files = check_shards(path, Path(manifest))
+    elif path.is_dir():
+        files = sorted(reports(path))
     else:
         files = [path]
     if not files:
@@ -73,13 +96,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("current", type=Path)
+    parser.add_argument("--manifest", type=Path, help="expected current XML paths, one per line")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
     runs = []
     for side, path in (("baseline", args.baseline), ("current", args.current)):
         try:
-            runs.append(inventory(path))
+            runs.append(inventory(path, manifest=args.manifest if side == "current" else None))
             if not runs[0]:
                 raise ValueError(f"{path}: contains no test cases")
         except (ValueError, OSError) as exc:

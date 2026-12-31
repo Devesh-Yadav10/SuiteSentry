@@ -1,7 +1,9 @@
+import html
 import io
 import json
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
@@ -29,6 +31,69 @@ class Tests(unittest.TestCase):
         self.assertEqual(data["baseline"], data["current"])
         for key, name in zip(("missing", "newly_skipped", "added"), ("refund", "coupon", "shipping")):
             self.assertEqual(data[key], [{"classname": "Cart", "name": name}])
+
+    def test_markdown_counts_and_bounded_examples(self):
+        before, after = ET.Element("testsuite"), ET.Element("testsuite")
+        for i in range(7):
+            for name in ("gone", "skip", "mix"):
+                ET.SubElement(before, "testcase", name=f"{name}-{i}")
+            ET.SubElement(after, "testcase", name=f"new-{i}")
+            ET.SubElement(ET.SubElement(after, "testcase", name=f"skip-{i}"), "skipped")
+            ET.SubElement(after, "testcase", name=f"mix-{i}")
+            ET.SubElement(ET.SubElement(after, "testcase", name=f"mix-{i}"), "skipped")
+        old, new = self.folder / "before.xml", self.folder / "after.xml"
+        ET.ElementTree(before).write(old, encoding="utf-8")
+        ET.ElementTree(after).write(new, encoding="utf-8")
+
+        self.assertEqual(self.run_cli(old, new, "--markdown"), 1)
+        result = self.out.getvalue()
+        self.assertIn("| baseline | 21 |", result)
+        self.assertIn("| current | 21 |", result)
+        for category in ("missing", "newly_skipped", "added", "mixed"):
+            self.assertIn(f"| {category} | 7 |", result)
+        decoded = html.unescape(result)
+        for name in ("gone", "skip", "mix", "new"):
+            for i in range(5):
+                self.assertIn(f"'{name}-{i}'", decoded)
+            for i in (5, 6):
+                self.assertNotIn(f"'{name}-{i}'", decoded)
+        self.assertEqual(result.count("2 more"), 4)
+        self.assertEqual(self.run_cli(old, new, "--markdown", "--report-only"), 0)
+        self.assertEqual(self.out.getvalue(), result)
+
+    def test_markdown_empty_categories_and_input_error(self):
+        self.assertEqual(self.run_cli(self.before, self.before, "--markdown"), 0)
+        result = self.out.getvalue()
+        for category in ("missing", "newly_skipped", "added", "mixed"):
+            self.assertIn(f"| {category} | 0 |", result)
+        self.assertEqual(result.count("- None"), 4)
+        self.file.write_text("<bad>")
+        self.assertEqual(self.run_cli(self.before, self.file, "--markdown", "--report-only"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn("current", self.err.getvalue())
+
+    def test_markdown_escapes_untrusted_identity(self):
+        before = ET.Element("testsuite")
+        cls = "Class|<script>\n@someone"
+        name = "[]()![link] `code` &#124;\r\n## fake heading"
+        ET.SubElement(before, "testcase", classname=cls, name=name)
+        old = self.folder / "before.xml"
+        ET.ElementTree(before).write(old, encoding="utf-8")
+        self.file.write_text("<testsuite/>")
+        self.assertEqual(self.run_cli(old, self.file, "--markdown"), 1)
+        lines = self.out.getvalue().splitlines()
+        example, = [line for line in lines if line.startswith("- ") and line != "- None"]
+        self.assertEqual(html.unescape(example), f"- {cls!r} :: {name!r}")
+        for token in ("|", "<script>", "`", "[link]", "@someone", "## fake heading"):
+            self.assertNotIn(token, example)
+
+    def test_markdown_and_json_are_mutually_exclusive(self):
+        for flags in (("--json", "--markdown"), ("--markdown", "--json")):
+            with self.subTest(flags=flags), self.assertRaises(SystemExit) as exc:
+                self.run_cli(self.before, self.after, *flags)
+            self.assertEqual(exc.exception.code, 2)
+            self.assertIn("not allowed with argument", self.err.getvalue())
+            self.assertEqual(self.out.getvalue(), "")
 
     def test_report_only(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--report-only"), 0)

@@ -5,6 +5,7 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
+from string import punctuation
 
 
 class Builder(ET.TreeBuilder):
@@ -92,12 +93,40 @@ def compare(before, after):
     }
 
 
+def markdown_name(value):
+    """Render an identity as literal, single-line text, not Markdown syntax."""
+    return "".join(f"&#{ord(char)};" if char in punctuation else char
+                   for char in repr(value))
+
+
+def print_markdown(result):
+    categories = ("missing", "newly_skipped", "added", "mixed")
+    limit = 5
+    print("## SuiteSentry comparison\n")
+    print("| Category | Count |\n| --- | ---: |")
+    for key in ("baseline", "current"):
+        print(f"| {key} | {result[key]} |")
+    for category in categories:
+        print(f"| {category} | {len(result[category])} |")
+    for category in categories:
+        print(f"\n### {category}\n")
+        rows = result[category]
+        if not rows:
+            print("- None")
+        for item in rows[:limit]:
+            print(f"- {markdown_name(item['classname'])} :: {markdown_name(item['name'])}")
+        if len(rows) > limit:
+            print(f"- … {len(rows) - limit} more")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("current", type=Path)
     parser.add_argument("--manifest", type=Path, help="expected current XML paths, one per line")
-    parser.add_argument("--json", action="store_true")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--markdown", action="store_true", help="render a bounded Markdown summary")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
     runs = []
@@ -112,6 +141,8 @@ def main(argv=None):
     result = compare(*runs)
     if args.json:
         print(json.dumps(result, indent=2))
+    elif args.markdown:
+        print_markdown(result)
     else:
         print(f"Unique tests: {result['baseline']} -> {result['current']}")
         for category in ("missing", "newly_skipped", "added", "mixed"):

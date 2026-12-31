@@ -75,14 +75,16 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
-    try:
-        before = inventory(args.baseline)
-        if not before:
-            raise ValueError("baseline contains no test cases")
-        result = compare(before, inventory(args.current))
-    except (ValueError, OSError) as exc:
-        print(f"suitesentry: {exc}", file=sys.stderr)
-        return 2
+    runs = []
+    for side, path in (("baseline", args.baseline), ("current", args.current)):
+        try:
+            runs.append(inventory(path))
+            if not runs[0]:
+                raise ValueError(f"{path}: contains no test cases")
+        except (ValueError, OSError) as exc:
+            print(f"suitesentry: {side}: {exc}", file=sys.stderr)
+            return 2
+    result = compare(*runs)
     if args.json:
         print(json.dumps(result, indent=2))
     else:

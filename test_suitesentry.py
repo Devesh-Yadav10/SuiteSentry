@@ -65,6 +65,24 @@ class Tests(unittest.TestCase):
         for path in (self.file, self.folder):
             self.assertEqual(self.run_cli(self.before, path), 2)
 
+    def test_errors_name_the_side(self):
+        self.file.write_text("<bad>")
+        missing = self.folder / "missing.xml"
+        for side, args in (("baseline", lambda path: (path, self.after)),
+                           ("current", lambda path: (self.before, path))):
+            for path in (self.file, missing):
+                with self.subTest(side=side, path=path.name):
+                    self.assertEqual(self.run_cli(*args(path), "--json"), 2)
+                    self.assertEqual(self.out.getvalue(), "")
+                    self.assertTrue(self.err.getvalue().startswith(f"suitesentry: {side}: "))
+                    self.assertIn(path.name, self.err.getvalue())
+
+    def test_error_for_empty_baseline(self):
+        self.file.write_text("<testsuite/>")
+        self.assertEqual(self.run_cli(self.file, self.after), 2)
+        self.assertEqual(self.err.getvalue(),
+                         f"suitesentry: baseline: {self.file}: contains no test cases\n")
+
     def test_namespace_and_failure(self):
         self.file.write_text('<testsuites xmlns="urn:test"><testsuite><testcase name="x"><failure/></testcase></testsuite></testsuites>')
         self.assertEqual(inventory(self.file), {("", "x"): {"ran"}})

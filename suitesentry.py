@@ -46,7 +46,9 @@ def inventory(path):
                 marks = {tag(child) for child in case}
                 skipped = "skipped" in marks and not marks.intersection({"failure", "error"})
                 tests[key].add("skipped" if skipped else "ran")
-        except (ET.ParseError, ValueError, LookupError) as exc:
+        except LookupError as exc:
+            raise ValueError(f"{file}: Unsupported XML encoding; export as UTF-8") from exc
+        except (ET.ParseError, ValueError) as exc:
             raise ValueError(f"{file}: {exc}") from exc
     return dict(tests)
 

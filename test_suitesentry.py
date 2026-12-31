@@ -1,0 +1,69 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout, redirect_stderr
+from pathlib import Path
+
+from suitesentry import main, inventory, compare
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.file = self.folder / "run.xml"
+        self.before = Path("examples/before")
+        self.after = Path("examples/after")
+
+    def run_cli(self, *args):
+        self.out, self.err = io.StringIO(), io.StringIO()
+        with redirect_stdout(self.out), redirect_stderr(self.err):
+            return main(list(map(str, args)))
+
+    def test_equal_totals(self):
+        self.assertEqual(self.run_cli(self.before, self.after, "--json"), 1)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["baseline"], data["current"])
+        for key, name in zip(("missing", "newly_skipped", "added"), ("refund", "coupon", "shipping")):
+            self.assertEqual(data[key], [{"classname": "Cart", "name": name}])
+
+    def test_report_only(self):
+        self.assertEqual(self.run_cli(self.before, self.after, "--report-only"), 0)
+        self.assertIn("refund", self.out.getvalue())
+
+    def test_empty_current(self):
+        self.file.write_text("<testsuite/>")
+        self.assertEqual(self.run_cli(self.before, self.file), 1)
+        self.assertIn("missing: 3", self.out.getvalue())
+
+    def test_invalid(self):
+        for body in ("<bad>", "<doc/>", "<testsuite><testcase/></testsuite>",
+                     "<!DOCTYPE testsuite><testsuite/>", "<testsuite/>"):
+            with self.subTest(body=body):
+                self.file.write_text(body)
+                self.assertEqual(self.run_cli(self.file, self.after, "--report-only"), 2)
+                self.assertTrue(self.err.getvalue())
+
+    def test_missing_input(self):
+        for path in (self.file, self.folder):
+            self.assertEqual(self.run_cli(self.before, path), 2)
+
+    def test_namespace_and_failure(self):
+        self.file.write_text('<testsuites xmlns="urn:test"><testsuite><testcase name="x"><failure/></testcase></testsuite></testsuites>')
+        self.assertEqual(inventory(self.file), {("", "x"): {"ran"}})
+
+    def test_mixed(self):
+        self.file.write_text('<testsuite><testcase name="x"/><testcase name="x"><skipped/></testcase></testsuite>')
+        data = compare({("", "x"): {"ran"}}, inventory(self.file))
+        self.assertEqual(len(data["mixed"]), 1)
+        self.assertFalse(data["newly_skipped"])
+
+    def test_move_between_shards(self):
+        for i, name in enumerate(["coupon", "tax", "refund"]):
+            (self.folder / f"{i}.xml").write_text(f'<testsuite><testcase classname="Cart" name="{name}"/></testsuite>')
+        self.assertEqual(self.run_cli(self.before, self.folder), 0)
+
+    def test_existing_skip(self):
+        self.assertEqual(self.run_cli(self.after, self.after), 0)

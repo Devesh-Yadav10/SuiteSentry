@@ -1,0 +1,4 @@
+<testsuite name="shard-1">
+  <testcase classname="Cart" name="tax"/>
+  <testcase classname="Cart" name="coupon"><skipped/></testcase>
+</testsuite>

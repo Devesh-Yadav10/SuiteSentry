@@ -80,12 +80,14 @@ def inventory(path, *, manifest=None):
                     raise
             if tag(root) not in {"testsuites", "testsuite"}:
                 raise ValueError("expected testsuite or testsuites")
+            position = 0
             for case in root.iter():
                 if tag(case) != "testcase":
                     continue
+                position += 1
                 name = case.get("name", "")
                 if not name.strip():
-                    raise ValueError("unnamed testcase")
+                    raise ValueError(f"unnamed testcase #{position}")
                 key = case.get("classname", ""), name
                 marks = {tag(child) for child in case}
                 skipped = "skipped" in marks and not marks.intersection({"failure", "error"})

@@ -91,6 +91,35 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline(args), 2)
         self.assertEqual(self.file.read_bytes(), b"existing baseline")
 
+    def test_missing_shards_in_manifest_order_for_both_commands(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "mac.xml").write_text('<testsuite name="private-marker"/>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_text("windows.xml\nmac.xml\nlinux.xml\nwindows.xml\n")
+        args = ["--manifest", str(manifest)]
+        self.assertEqual(self.run_cli(self.before, reports, *args, "--json", "--report-only"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        with redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(baseline([str(reports), str(self.file), *args]), 2)
+        self.assertFalse(self.file.exists())
+        for message in (self.err.getvalue(), error.getvalue()):
+            self.assertLess(message.index("windows.xml"), message.index("linux.xml"))
+            self.assertEqual(message.count("windows.xml"), 1)
+            self.assertNotIn("mac.xml", message)
+            self.assertNotIn("private-marker", message)
+
+    def test_missing_shard_summary_is_bounded(self):
+        manifest = self.folder / "expected.txt"
+        names = ["a" * 3000 + ".xml"] + [f"job-{i}.xml" for i in range(12)]
+        manifest.write_text("\n".join(names))
+        self.assertEqual(self.run_cli(self.before, self.folder, "--manifest", manifest), 2)
+        message = self.err.getvalue()
+        self.assertLess(len(message), 2000)
+        self.assertIn("job-8.xml", message)
+        self.assertNotIn("job-9.xml", message)
+        self.assertIn("3 more", message)
+
     def test_baseline_manifest_rejects_incomplete_runs_before_creating_output(self):
         reports = self.folder / "reports"
         reports.mkdir()

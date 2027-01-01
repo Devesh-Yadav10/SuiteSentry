@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SuiteSentry · Catch missing tests in CI</title>
+  <meta
+    name="description"
+    content="Compare JUnit XML reports offline. Spot missing, newly skipped and added tests across CI shards with a Python CLI or GitHub Action."
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      background: #f8f9f3;
+      color: #152e28;
+      font:
+        16px/1.55 system-ui,
+        sans-serif;
+    }
+    body {
+      margin: auto;
+      width: min(1160px, 90%);
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    a:hover {
+      color: #13724b;
+    }
+    header,
+    nav,
+    footer,
+    .line,
+    .actions,
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    header,
+    footer,
+    .line {
+      justify-content: space-between;
+    }
+    header,
+    footer {
+      padding: 23px 0;
+      border-bottom: 1px solid #cdd7ce;
+    }
+    nav a,
+    .brand,
+    .btn {
+      text-decoration: none;
+      font-weight: 650;
+    }
+    nav,
+    footer {
+      font-size: 14px;
+    }
+    .brand {
+      gap: 9px;
+      font-size: 21px;
+      letter-spacing: -0.8px;
+    }
+    .hero,
+    .setup {
+      display: grid;
+      grid-template-columns: 1fr 1.08fr;
+      gap: 5%;
+      align-items: center;
+      padding: 86px 0;
+    }
+    .kicker,
+    small,
+    .labels {
+      font: 700 12px/1.5 monospace;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #39634f;
+    }
+    .kicker:before {
+      content: "";
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #219968;
+      margin-right: 9px;
+    }
+    h1,
+    h2 {
+      letter-spacing: -0.06em;
+      line-height: 1.04;
+      margin: 20px 0;
+      font-size: clamp(46px, 5vw, 74px);
+    }
+    h1 span {
+      color: #15704d;
+    }
+    h2 {
+      font-size: 38px;
+    }
+    p {
+      color: #50605a;
+      max-width: 45ch;
+      font-size: 18px;
+    }
+    .actions {
+      margin-top: 31px;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .btn,
+    button {
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #c1f578;
+      color: #15372a;
+      padding: 14px 20px;
+      font: inherit;
+    }
+    .btn:hover,
+    button:hover {
+      background: #abeb50;
+      color: #112d20;
+    }
+    .panel {
+      background: #112c26;
+      color: #f8fff8;
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 18px 32px #15372a14;
+    }
+    .panel small,
+    .labels {
+      color: #b1c9bd;
+    }
+    .badge {
+      font: 13px monospace;
+      background: #234739;
+      padding: 6px 11px;
+      border-radius: 6px;
+      color: #c7fa93;
+    }
+    .labels,
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 24% 1fr;
+      align-items: center;
+    }
+    .labels {
+      margin: 28px 0 10px;
+    }
+    .labels span:last-child {
+      grid-column: 3;
+    }
+    .row {
+      margin: 9px 0;
+      font: 15px monospace;
+    }
+    .row b {
+      padding: 12px;
+      background: #203f36;
+      border: 1px solid #36564b;
+      border-radius: 7px;
+      font-weight: 500;
+    }
+    .row i {
+      border-top: 2px solid #729788;
+      position: relative;
+    }
+    .row i:after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: -5px;
+      border: 4px solid transparent;
+      border-left-color: #98b8aa;
+    }
+    .row .gone {
+      color: #ffb8a6;
+      border: 1px dashed #a56c60;
+      background: #392f2a;
+    }
+    .row .pause {
+      color: #ffe296;
+      background: #413e26;
+      border-color: #786c3a;
+    }
+    .row .new {
+      color: #c1f578;
+      border-color: #62954e;
+    }
+    .row .cut {
+      border-top: 2px dashed #f9a98e;
+      width: 65%;
+    }
+    .row .cut:after {
+      content: "×";
+      top: -11px;
+      right: -10px;
+      border: none;
+      color: #ffb8a6;
+    }
+    .row .new {
+      grid-column: 3;
+    }
+    .panel .line:last-child {
+      border-top: 1px solid #36564b;
+      padding-top: 17px;
+      margin-top: 24px;
+      font-size: 14px;
+      gap: 12px;
+    }
+    .panel button {
+      background: transparent;
+      color: #d0f6ac;
+      padding: 6px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      white-space: nowrap;
+    }
+    .setup,
+    footer,
+    #examples {
+      border-top: 1px solid #cdd7ce;
+      padding: 42px 0;
+    }
+    .setup p,
+    #examples p {
+      font-size: 16px;
+    }
+    .code {
+      padding: 19px 22px;
+      border: 1px solid #cad6c7;
+      border-radius: 12px;
+      background: white;
+      min-width: 0;
+    }
+    .code button {
+      font-size: 13px;
+      padding: 7px 14px;
+    }
+    pre {
+      overflow: auto;
+      font-size: 14px;
+      padding-bottom: 6px;
+    }
+    .tools {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin: 28px 0;
+    }
+    .tools a {
+      padding: 19px 14px;
+      border: 1px solid #cad6c7;
+      border-radius: 10px;
+      background: white;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .tools a:hover {
+      border-color: #15704d;
+    }
+    .tools a:after {
+      content: "↗";
+      float: right;
+      color: #15704d;
+    }
+    footer {
+      flex-wrap: wrap;
+      border-bottom: 0;
+    }
+    footer nav {
+      flex-wrap: wrap;
+    }
+    @media (max-width: 900px) {
+      .hero,
+      .setup {
+        grid-template-columns: 100%;
+        gap: 32px;
+        padding: 44px 0;
+      }
+      .tools {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .hero p {
+        max-width: 58ch;
+      }
+    }
+    @media (max-width: 620px) {
+      header nav a:not(:last-child) {
+        display: none;
+      }
+      .panel {
+        padding: 17px;
+      }
+      .row {
+        font-size: 13px;
+        grid-template-columns: 1fr 15% 1fr;
+      }
+      .labels {
+        grid-template-columns: 1fr 15% 1fr;
+        font-size: 10px;
+      }
+      .row b {
+        padding: 10px 7px;
+      }
+      .panel .line:last-child {
+        flex-wrap: wrap;
+      }
+      .panel small {
+        font-size: 10px;
+      }
+      .actions {
+        gap: 14px;
+      }
+      .tools a {
+        font-size: 14px;
+      }
+      h1 {
+        font-size: clamp(36px, 10vw, 54px);
+      }
+    }
+  </style>
+  <header>
+    <a href="./" class="brand"
+      ><svg width="33" height="36" viewBox="0 0 34 36" aria-hidden="true">
+        <path fill="#14392b" d="M17 0 33 6v10q0 12-16 20Q1 28 1 16V6Z" />
+        <path
+          d="m9 16 6 6L26 10"
+          fill="none"
+          stroke="#c1f578"
+          stroke-width="4"
+        /></svg
+      >SuiteSentry</a
+    >
+    <nav>
+      <a href="#install">Install</a><a href="#examples">Examples</a
+      ><a
+        href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/docs/ci.md"
+        >CI guide</a
+      ><a href="https://github.com/Devesh-Yadav10/SuiteSentry">GitHub ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <div class="kicker">JUnit XML · Python 3.10+</div>
+        <h1>
+          CI passed.<br /><span>Which tests<br />disappeared?</span>
+        </h1>
+        <p>
+          Compare two test runs by name and class. Find missing and newly
+          skipped tests, even when the totals match.
+        </p>
+        <div class="actions">
+          <a class="btn" href="#install">Get started ↓</a
+          ><a href="https://github.com/marketplace/actions/suitesentry"
+            >GitHub Action ↗</a
+          >
+        </div>
+      </div>
+      <div class="panel" aria-label="Interactive Cart test comparison">
+        <div class="line">
+          <small>Cart · sample run</small
+          ><span class="badge" id="total">3 → 3 tests</span>
+        </div>
+        <div class="labels"><span>Baseline</span><span>Current</span></div>
+        <div class="row"><b>tax</b><i></i><b>tax</b></div>
+        <div class="row">
+          <b>refund</b><i id="path" class="cut"></i
+          ><b id="refund" class="gone">Missing</b>
+        </div>
+        <div class="row">
+          <b>coupon</b><i></i><b id="coupon" class="pause">coupon · skip</b>
+        </div>
+        <div class="row"><b class="new">+ shipping</b></div>
+        <div class="line">
+          <strong id="result" aria-live="polite"
+            >1 missing · 1 newly skipped</strong
+          ><button id="toggle">Restore tests</button>
+        </div>
+      </div>
+    </section>
+    <section class="setup" id="install">
+      <div>
+        <small>01 / Quick start</small>
+        <h2>Compare locally</h2>
+        <p>
+          Install in a virtual environment. Point the CLI at two JUnit XML files
+          or report directories. Reports stay on your machine.
+        </p>
+        <a href="https://github.com/Devesh-Yadav10/SuiteSentry#try-it-offline"
+          >Try the bundled sample ↗</a
+        >
+      </div>
+      <div class="code">
+        <div class="line">
+          <small>Terminal</small><button id="copy">Copy</button>
+        </div>
+        <pre><code id="cmd">python -m pip install suitesentry
+suitesentry baseline/ current/ --report-only</code></pre>
+        Remove <code>--report-only</code> to exit with code 1 on missing or
+        newly skipped tests. Invalid input exits with code 2.
+      </div>
+    </section>
+    <section id="examples">
+      <small>02 / Reporter recipes</small>
+      <h2>Start with your test runner</h2>
+      <p>Generate two reports and check which tests changed.</p>
+      <div class="tools">
+        <a
+          href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/examples/reporters/README.md#vitest-326-on-node-24"
+          >Vitest</a
+        ><a
+          href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/examples/reporters/README.md#playwright-test-1561-on-node-24"
+          >Playwright</a
+        ><a
+          href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/examples/reporters/README.md#gradle-812-with-corretto-21013-and-junit-4132"
+          >Gradle</a
+        ><a
+          href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/examples/reporters/README.md#go-1236-with-go-junit-report-v210"
+          >Go</a
+        ><a
+          href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/examples/reporters/README.md#net-sdk-80408-with-xunit-and-junitxmltestlogger-40254"
+          >.NET</a
+        >
+      </div>
+      <a
+        href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/docs/ci.md"
+        >Validate expected shards in CI ↗</a
+      >
+    </section>
+  </main>
+  <footer>
+    <b>SuiteSentry · MIT</b>
+    <nav>
+      <a href="https://pypi.org/project/suitesentry/">PyPI</a
+      ><a
+        href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/CONTRIBUTING.md"
+        >Contribute</a
+      ><a
+        href="https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee"
+        >Good first issues ↗</a
+      >
+    </nav>
+  </footer>
+  <script>
+    const el = (id) => document.getElementById(id);
+    let restored = false;
+    el("toggle").onclick = () => {
+      restored = !restored;
+      el("refund").textContent = restored ? "refund" : "Missing";
+      el("coupon").textContent = restored ? "coupon" : "coupon · skip";
+      el("path").classList.toggle("cut", !restored);
+      el("refund").classList.toggle("gone", !restored);
+      el("coupon").classList.toggle("pause", !restored);
+      el("total").textContent = restored ? "3 → 4 tests" : "3 → 3 tests";
+      el("result").textContent = restored
+        ? "0 missing · 0 newly skipped"
+        : "1 missing · 1 newly skipped";
+      el("toggle").textContent = restored ? "Reset example" : "Restore tests";
+    };
+    el("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(el("cmd").textContent);
+        el("copy").textContent = "Copied";
+        setTimeout(() => (el("copy").textContent = "Copy"), 2000);
+      } catch {
+        const selection = window.getSelection();
+        selection.selectAllChildren(el("cmd"));
+        el("copy").textContent = "Select and copy";
+      }
+    };
+  </script>
+</html>

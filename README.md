@@ -175,6 +175,21 @@ An empty current testsuite reports all baseline identities as missing. An empty 
 
 Run `python -m unittest -v` from the project root. Sample reports are synthetic. Real-world reporter feedback is welcome.
 
+Before a release, also run the standalone installed-console smoke check from the project root:
+
+```sh
+python smoke_release.py
+```
+
+Use Python 3.10+ with `venv` and `pip` available. The script installs this
+checkout (not the published package) into a temporary virtual environment, then
+runs the installed `suitesentry` command from outside the checkout using absolute
+paths to the synthetic reports. It checks the expected JSON and exit code 1. The
+script itself exits 0 on success. The temporary environment is removed on exit,
+including on failure; local packaging may leave ignored `build/` and
+`*.egg-info/` directories. The install may need network access for build
+dependencies, so this check is separate from the regular offline unit tests.
+
 ## Contributors
 
 Thanks to everyone who has helped SuiteSentry catch missing tests, explain CI failures and support more report formats. Select an avatar to see that contributor’s merged work.

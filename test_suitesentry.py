@@ -460,3 +460,37 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline(args), 2)
         self.assertIn("shards/second.xml", error.getvalue())
         self.assertFalse(self.file.exists())
+
+    def test_baseline_round_trips_mixed_states_and_escaped_xml_identities(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "first.xml").write_text(
+            '<testsuite><testcase classname="A&amp;B" name="say &quot;hi&quot;"/></testsuite>',
+            encoding="utf-8",
+        )
+        (reports / "second.xml").write_text(
+            '<testsuite>'
+            '<testcase classname="A&amp;B" name="say &quot;hi&quot;"><skipped/></testcase>'
+            '<testcase classname="Other" name="only skipped"><skipped/></testcase>'
+            '</testsuite>',
+            encoding="utf-8",
+        )
+        before = inventory(reports)
+        self.assertEqual(
+            before,
+            {
+                ("A&B", 'say "hi"'): {"ran", "skipped"},
+                ("Other", "only skipped"): {"skipped"},
+            },
+        )
+
+        self.assertEqual(baseline([str(reports), str(self.file)]), 0)
+        after = inventory(self.file)
+        self.assertEqual(after, before)
+        result = compare(before, after)
+        self.assertEqual(result["baseline"], 2)
+        self.assertEqual(result["current"], 2)
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["newly_skipped"], [])
+        self.assertEqual(result["added"], [])
+        self.assertEqual(result["mixed"], [{"classname": "A&B", "name": 'say "hi"'}])

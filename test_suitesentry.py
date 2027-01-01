@@ -426,3 +426,37 @@ class Tests(unittest.TestCase):
         self.assertEqual(exc.exception.code, 2)
         self.assertIn("--markdown cannot be combined with --compact-json", self.err.getvalue())
         self.assertEqual(self.out.getvalue(), "")
+
+    def test_manifest_with_utf8_bom_and_crlf_nested_paths(self):
+        reports = self.folder / "reports"
+        nested = reports / "shards"
+        nested.mkdir(parents=True)
+        (nested / "first.xml").write_text(
+            '<testsuite><testcase name="alpha"/></testsuite>', encoding="utf-8"
+        )
+        (nested / "second.xml").write_text(
+            '<testsuite><testcase name="beta"/></testsuite>', encoding="utf-8"
+        )
+        manifest = self.folder / "expected.txt"
+        manifest.write_bytes(b"\xef\xbb\xbf" + b"shards/first.xml\r\nshards/second.xml\r\n")
+        expected = {("", "alpha"): {"ran"}, ("", "beta"): {"ran"}}
+
+        args = [str(reports), str(self.file), "--manifest", str(manifest)]
+        self.assertEqual(baseline(args), 0)
+        self.assertEqual(inventory(self.file), expected)
+
+        compare_args = [self.file, reports, "--manifest", manifest, "--json", "--report-only"]
+        self.assertEqual(self.run_cli(*compare_args), 0)
+        result = json.loads(self.out.getvalue())
+        self.assertEqual(result["baseline"], result["current"])
+        for category in ("missing", "newly_skipped", "added", "mixed"):
+            self.assertEqual(result[category], [])
+
+        (nested / "second.xml").unlink()
+        self.assertEqual(self.run_cli(self.file, reports, "--manifest", manifest), 2)
+        self.assertIn("shards/second.xml", self.err.getvalue())
+        self.file.unlink()
+        with redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(baseline(args), 2)
+        self.assertIn("shards/second.xml", error.getvalue())
+        self.assertFalse(self.file.exists())

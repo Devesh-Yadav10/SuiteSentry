@@ -19,7 +19,7 @@ class Integration(unittest.TestCase):
         self.report = self.current / "run.XML"
         self.report.write_text('<testsuite><testcase name="private &amp; x"/>'
                                '<testcase name="private &amp; x"><skipped/></testcase>'
-                               '<testcase name="y"><skipped/></testcase></testsuite>')
+                               '<testcase name="private y"><skipped/></testcase></testsuite>')
         self.manifest = self.root / "expected.txt"
         self.snapshot = self.root / "baseline.xml"
 
@@ -68,17 +68,52 @@ class Integration(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "external shard"):
             suitesentry.inventory(self.current, manifest=self.manifest)
 
-    def test_action(self):
+    def test_action_counts_and_status(self):
+        # The current report has one mixed test and one skipped test.
+        mixed = '<testcase name="private &amp; x"/>'
+        executed = '<testcase name="private y"/>'
+        cases = [
+            (mixed, "false", 0, "clean", 1, 0, 1),
+            (mixed, "true", 0, "clean", 1, 0, 1),
+            (mixed + executed, "false", 1, "losses detected", 2, 1, 0),
+            (mixed + executed, "true", 0, "losses detected in report-only mode", 2, 1, 0),
+        ]
+        for baseline, mode, code, status, total, skipped, added in cases:
+            with self.subTest(status=status, report_only=mode):
+                self.snapshot.write_text(f"<testsuite>{baseline}</testsuite>")
+                summary = self.root / f"summary-{status}-{mode}"
+                outputs = self.root / f"outputs-{status}-{mode}"
+                env = dict(SS_BASELINE=str(self.snapshot), SS_CURRENT=str(self.current),
+                           SS_REPORT_ONLY=mode, GITHUB_STEP_SUMMARY=summary, GITHUB_OUTPUT=outputs)
+                with redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(action_runner.run(env), code)
+                self.assertEqual(out.getvalue(), "")
+                text = summary.read_text(encoding="utf-8")
+                self.assertIn(f"Status: {status}", text.splitlines())
+                self.assertIn(f"Unique tests: {total} → 2", text)
+                self.assertNotIn("private", text)
+                self.assertCountEqual(outputs.read_text().splitlines(), [
+                    f"baseline={total}", "current=2", "missing=0",
+                    f"newly_skipped={skipped}", f"added={added}", "mixed=1",
+                ])
+
+    def test_action_missing_tests_and_invalid_input(self):
         summary = self.root / "summary"
         outputs = self.root / "outputs"
         env = dict(SS_BASELINE="examples/before", SS_CURRENT=str(self.current),
                    GITHUB_STEP_SUMMARY=summary, GITHUB_OUTPUT=outputs)
         self.assertEqual(action_runner.run(env), 1)
-        self.assertNotIn("private", summary.read_text())
-        self.assertIn("missing=3", outputs.read_text())
+        text = summary.read_text(encoding="utf-8")
+        self.assertNotIn("private", text)
+        self.assertIn("Status: losses detected", text.splitlines())
+        self.assertCountEqual(outputs.read_text().splitlines(), [
+            "baseline=3", "current=2", "missing=3", "newly_skipped=0", "added=2", "mixed=1",
+        ])
         env["SS_REPORT_ONLY"] = "true"
         self.assertEqual(action_runner.run(env), 0)
+        self.assertEqual(summary.read_text(encoding="utf-8").count("## SuiteSentry"), 2)
+        previous = summary.read_bytes(), outputs.read_bytes()
         env["SS_MANIFEST"] = str(self.manifest)
         with redirect_stderr(io.StringIO()):
             self.assertEqual(action_runner.run(env), 2)
-        self.assertEqual(summary.read_text().count("## SuiteSentry"), 2)
+        self.assertEqual((summary.read_bytes(), outputs.read_bytes()), previous)

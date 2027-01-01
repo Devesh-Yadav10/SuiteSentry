@@ -34,7 +34,7 @@ jobs:
 
       - name: Compare sample reports with SuiteSentry
         id: released
-        uses: Devesh-Yadav10/SuiteSentry@2ddb0b4884730ccf0adf638dc62417150f6509ce # v0.1.0
+        uses: Devesh-Yadav10/SuiteSentry@be0954bfb521e495d1e98ef33a8707340d096315 # v0.2.0
         with:
           baseline: examples/before
           current: examples/after
@@ -43,3 +43,7 @@ jobs:
         run: |
           test "${{ steps.released.outputs.missing }}" = 1
           test "${{ steps.released.outputs.newly_skipped }}" = 1
+          test "${{ steps.released.outputs.baseline }}" = 3
+          test "${{ steps.released.outputs.current }}" = 3
+          test "${{ steps.released.outputs.added }}" = 1
+          test "${{ steps.released.outputs.mixed }}" = 0

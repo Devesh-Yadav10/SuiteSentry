@@ -67,6 +67,25 @@ class Tests(unittest.TestCase):
         for key, name in zip(("missing", "newly_skipped", "added"), ("refund", "coupon", "shipping")):
             self.assertEqual(data[key], [{"classname": "Cart", "name": name}])
 
+    def test_skipped_addition_is_not_a_newly_skipped_test(self):
+        before = self.folder / "baseline.xml"
+        ran = '<testcase name="stable"/>'
+        added = '<testcase name="new"><skipped/></testcase>'
+        before.write_text(f"<testsuite>{ran}</testsuite>")
+
+        self.file.write_text(f"<testsuite>{ran}{added}</testsuite>")
+        self.assertEqual(self.run_cli(before, self.file, "--json"), 0)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["added"], [{"classname": "", "name": "new"}])
+        self.assertEqual(data["newly_skipped"], [])
+
+        skipped = '<testcase name="stable"><skipped/></testcase>'
+        self.file.write_text(f"<testsuite>{skipped}{added}</testsuite>")
+        self.assertEqual(self.run_cli(before, self.file, "--json"), 1)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["added"], [{"classname": "", "name": "new"}])
+        self.assertEqual(data["newly_skipped"], [{"classname": "", "name": "stable"}])
+
     def test_markdown_counts_and_bounded_examples(self):
         before, after = ET.Element("testsuite"), ET.Element("testsuite")
         for i in range(7):

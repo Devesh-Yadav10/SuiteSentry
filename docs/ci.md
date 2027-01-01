@@ -42,6 +42,35 @@ from your build matrix before downloading artifacts. Extra XML files are also
 compared. A present empty testsuite is valid. Missing files, malformed XML,
 absolute paths and parent traversal are input errors.
 
+## Why a missing test can look like a clean run
+
+SuiteSentry scans every XML file under the current report directory. A report left
+by an earlier run can make a test look as if it ran again. Even with
+`--manifest`, the comparison includes XML files beyond those listed.
+
+Try this from the repository root in a shell with `mktemp`. Run 1 reports
+both tests. Run 2 only runs `Cart.pay`.
+
+```sh
+demo=$(mktemp -d) || exit 1
+mkdir "$demo/run-1" "$demo/reused" "$demo/run-2"
+echo '<testsuite><testcase classname="Cart" name="pay"/></testsuite>' > "$demo/run-1/pay.xml"
+echo '<testsuite><testcase classname="Cart" name="refund"/></testsuite>' > "$demo/run-1/refund.xml"
+
+# Leave refund.xml behind and use identical run 2 data in both directories.
+cp "$demo/run-1/refund.xml" "$demo/reused/"
+echo '<testsuite><testcase classname="Cart" name="pay"/></testsuite>' > "$demo/run-2/pay.xml"
+cp "$demo/run-2/pay.xml" "$demo/reused/"
+
+python suitesentry.py "$demo/run-1" "$demo/reused"  # exit 0, missing: 0
+python suitesentry.py "$demo/run-1" "$demo/run-2"   # exit 1, missing: 1
+```
+
+Only the second comparison reports `'Cart' :: 'refund'` as missing. In CI,
+collect each run's shards in a fresh directory and pass that exact directory
+as the current input. Pointing at the shared parent would include older runs
+again.
+
 ## GitHub Actions
 
 After checkout and downloading reports, run on a Linux runner with Python 3.10+.

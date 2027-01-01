@@ -170,6 +170,13 @@ class Tests(unittest.TestCase):
             self.assertIn("not allowed with argument", self.err.getvalue())
             self.assertEqual(self.out.getvalue(), "")
 
+    def test_abbreviated_report_only_is_rejected(self):
+        with self.assertRaises(SystemExit) as error:
+            self.run_cli(self.before, self.after, "--rep")
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn("--rep", self.err.getvalue())
+
     def test_report_only(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--report-only"), 0)
         self.assertIn("refund", self.out.getvalue())

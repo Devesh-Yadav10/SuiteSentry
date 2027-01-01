@@ -11,6 +11,14 @@ SuiteSentry compares two JUnit XML inventories across files and CI shards. It fl
 
 [Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
+## Make your first contribution
+
+New to open source? Try the [offline example](#try-it-offline) with Python 3.10+ or start with a documentation change. No extra packages required.
+
+[**Start here and ask questions**](https://github.com/Devesh-Yadav10/SuiteSentry/issues/85) · [Small first contributions](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22first+contribution%22) · [Beginner tasks](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22difficulty%3A+beginner%22) · [Intermediate tasks](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22difficulty%3A+intermediate%22)
+
+Choose one issue, comment with your idea and wait for assignment. First-time contributors get priority on good first issues. See [how to contribute](CONTRIBUTING.md) for testing and review steps.
+
 ## Install from PyPI
 
 Requires Python 3.10 or newer. SuiteSentry has no runtime dependencies.
@@ -140,5 +148,22 @@ An empty current testsuite reports all baseline identities as missing. An empty 
 ## Development
 
 Run `python -m unittest -v` from the project root. Sample reports are synthetic. The first release is a preview and real-world reporter feedback is welcome.
+
+## Contributors
+
+Thanks to everyone who has helped SuiteSentry catch missing tests, explain CI failures and support more report formats. Select an avatar to see that contributor’s merged work.
+
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3A4onv"><img src="https://github.com/4onv.png?size=96" width="44" height="44" alt="4onv" title="4onv"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3AA2-37"><img src="https://github.com/A2-37.png?size=96" width="44" height="44" alt="A2-37" title="A2-37"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3AAgusto-Effendi"><img src="https://github.com/Agusto-Effendi.png?size=96" width="44" height="44" alt="Agusto-Effendi" title="Agusto-Effendi"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3AAlabsgold"><img src="https://github.com/Alabsgold.png?size=96" width="44" height="44" alt="Alabsgold" title="Alabsgold"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3AImraanabdalla"><img src="https://github.com/Imraanabdalla.png?size=96" width="44" height="44" alt="Imraanabdalla" title="Imraanabdalla"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3AMurtuza-Chawala"><img src="https://github.com/Murtuza-Chawala.png?size=96" width="44" height="44" alt="Murtuza-Chawala" title="Murtuza-Chawala"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3ASaksham576"><img src="https://github.com/Saksham576.png?size=96" width="44" height="44" alt="Saksham576" title="Saksham576"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Aneilangelomartinez"><img src="https://github.com/neilangelomartinez.png?size=96" width="44" height="44" alt="neilangelomartinez" title="neilangelomartinez"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Asahinlokman"><img src="https://github.com/sahinlokman.png?size=96" width="44" height="44" alt="sahinlokman" title="sahinlokman"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Awuqi296441342"><img src="https://github.com/wuqi296441342.png?size=96" width="44" height="44" alt="wuqi296441342" title="wuqi296441342"></a>
+
+[See all contributors](https://github.com/Devesh-Yadav10/SuiteSentry/graphs/contributors) · [Browse merged contributions](https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged)
 
 MIT licensed. Developed with AI assistance.

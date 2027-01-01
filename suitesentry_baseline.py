@@ -42,6 +42,12 @@ def main(argv=None):
         finally:
             if temporary_path is not None:
                 temporary_path.unlink()
+    except FileExistsError:
+        print(
+            f"suitesentry-baseline: baseline already exists: {args.output}; choose a new filename",
+            file=sys.stderr,
+        )
+        return 2
     except (OSError, ValueError) as exc:
         print(f"suitesentry-baseline: {exc}", file=sys.stderr)
         return 2

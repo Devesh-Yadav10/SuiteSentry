@@ -7,6 +7,7 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
+from reprlib import Repr
 from string import punctuation
 
 
@@ -33,9 +34,18 @@ def check_shards(directory, manifest):
             raise ValueError(f"{manifest}: invalid relative XML path at line {line}")
     root = directory.resolve()
     discovered = {p.relative_to(directory).as_posix(): p for p in reports(directory)}
-    for name in expected:
+    missing = []
+    for name in dict.fromkeys(expected):
         if name not in discovered or not discovered[name].resolve().is_relative_to(root):
-            raise ValueError(f"missing or external shard: {name!r}")
+            missing.append(name)
+    if missing:
+        display = Repr()
+        display.maxstring = 160
+        preview = ", ".join(display.repr(name) for name in missing[:10])
+        if len(missing) > 10:
+            preview += f" (and {len(missing) - 10} more)"
+        label = "shard" if len(missing) == 1 else "shards"
+        raise ValueError(f"missing or external {label}: {preview}")
     for path in discovered.values():
         if path.is_symlink() and not path.resolve().is_relative_to(root):
             raise ValueError(f"external shard: {path.name!r}")

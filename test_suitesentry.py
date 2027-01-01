@@ -190,15 +190,27 @@ class Tests(unittest.TestCase):
     def test_malformed_shard_prevents_partial_json_report(self):
         (self.folder / "a.xml").write_text('<testsuite><testcase classname="Cart" name="tax"/></testsuite>')
         broken = self.folder / "z.xml"
-        broken.write_text('<testsuite><testcase classname="Cart" name="refund"/>')
-        args = (self.before, self.folder, "--json", "--report-only")
-
-        self.assertEqual(self.run_cli(*args), 2)
-        self.assertEqual(self.out.getvalue(), "")
-        self.assertIn(broken.name, self.err.getvalue())
+        for body, expected, forbidden in (
+            ("", "empty XML report", "no element found"),
+            ("   \n", "no element found", "empty XML report"),
+            ('<testsuite><testcase classname="Cart" name="refund"/>', "no element found", "empty XML report"),
+        ):
+            broken.write_text(body)
+            for side, args in (
+                ("baseline", (self.folder, self.after, "--json", "--report-only")),
+                ("current", (self.before, self.folder, "--json", "--report-only")),
+            ):
+                with self.subTest(side=side, body=body):
+                    self.assertEqual(self.run_cli(*args), 2)
+                    self.assertEqual(self.out.getvalue(), "")
+                    error = self.err.getvalue()
+                    self.assertTrue(error.startswith(f"suitesentry: {side}: "))
+                    self.assertIn(broken.name, error)
+                    self.assertIn(expected, error)
+                    self.assertNotIn(forbidden, error)
 
         broken.write_text('<testsuite><testcase classname="Cart" name="refund"/></testsuite>')
-        self.assertEqual(self.run_cli(*args), 0)
+        self.assertEqual(self.run_cli(self.before, self.folder, "--json", "--report-only"), 0)
         self.assertEqual(self.err.getvalue(), "")
         report = json.loads(self.out.getvalue())
         self.assertEqual(report["current"], 2)
@@ -225,15 +237,22 @@ class Tests(unittest.TestCase):
 
     def test_errors_name_the_side(self):
         self.file.write_text("<bad>")
+        empty = self.folder / "empty.xml"
+        empty.write_text("")
         missing = self.folder / "missing.xml"
         for side, args in (("baseline", lambda path: (path, self.after)),
                            ("current", lambda path: (self.before, path))):
-            for path in (self.file, missing):
+            for path in (self.file, empty, missing):
                 with self.subTest(side=side, path=path.name):
                     self.assertEqual(self.run_cli(*args(path), "--json"), 2)
                     self.assertEqual(self.out.getvalue(), "")
-                    self.assertTrue(self.err.getvalue().startswith(f"suitesentry: {side}: "))
-                    self.assertIn(path.name, self.err.getvalue())
+                    error = self.err.getvalue()
+                    self.assertTrue(error.startswith(f"suitesentry: {side}: "))
+                    self.assertIn(path.name, error)
+                    if path == empty:
+                        self.assertIn("empty XML report", error)
+                    else:
+                        self.assertNotIn("empty XML report", error)
 
     def test_error_for_empty_baseline(self):
         self.file.write_text("<testsuite/>")

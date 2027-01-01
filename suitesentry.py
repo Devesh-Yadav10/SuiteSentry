@@ -1,6 +1,8 @@
 """Compare the test inventory of two JUnit XML runs."""
 import argparse
 import json
+import os
+import stat
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -58,7 +60,14 @@ def inventory(path, *, manifest=None):
     tests = defaultdict(set)
     for file in files:
         try:
-            root = ET.parse(file, ET.XMLParser(target=Builder())).getroot()
+            with file.open("rb") as stream:
+                try:
+                    root = ET.parse(stream, ET.XMLParser(target=Builder())).getroot()
+                except ET.ParseError as exc:
+                    st = os.fstat(stream.fileno())
+                    if stat.S_ISREG(st.st_mode) and st.st_size == 0:
+                        raise ValueError("empty XML report") from exc
+                    raise
             if tag(root) not in {"testsuites", "testsuite"}:
                 raise ValueError("expected testsuite or testsuites")
             for case in root.iter():

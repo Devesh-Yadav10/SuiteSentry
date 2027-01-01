@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from suitesentry import main, inventory, compare
+from suitesentry_baseline import main as baseline
 
 
 class Tests(unittest.TestCase):
@@ -24,6 +25,40 @@ class Tests(unittest.TestCase):
         self.out, self.err = io.StringIO(), io.StringIO()
         with redirect_stdout(self.out), redirect_stderr(self.err):
             return main(list(map(str, args)))
+
+    def test_baseline_manifest_allows_empty_shard_and_keeps_extra_tests(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "empty.xml").write_text("<testsuite/>")
+        (reports / "one.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        (reports / "extra.xml").write_text(
+            '<testsuite><testcase name="b"><skipped/></testcase></testsuite>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_text("one.xml\nempty.xml\n")
+        args = [str(reports), str(self.file), "--manifest", str(manifest)]
+        self.assertEqual(baseline(args), 0)
+        self.assertEqual(inventory(self.file), {("", "a"): {"ran"}, ("", "b"): {"skipped"}})
+
+        self.file.write_bytes(b"existing baseline")
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(baseline(args), 2)
+        self.assertEqual(self.file.read_bytes(), b"existing baseline")
+
+    def test_baseline_manifest_rejects_incomplete_runs_before_creating_output(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "one.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        for path, message in [("absent.xml", "missing or external shard"),
+                              ("../one.xml", "invalid relative XML path"),
+                              ("bad.xml", "bad.xml")]:
+            with self.subTest(path=path), redirect_stderr(io.StringIO()) as err:
+                if path == "bad.xml":
+                    (reports / path).write_text("<testsuite>")
+                manifest.write_text("one.xml\n" + path + "\n")
+                self.assertEqual(baseline([str(reports), str(self.file), "--manifest", str(manifest)]), 2)
+                self.assertIn(message, err.getvalue())
+                self.assertFalse(self.file.exists())
 
     def test_equal_totals(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--json"), 1)

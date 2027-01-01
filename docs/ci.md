@@ -10,6 +10,14 @@ suitesentry-baseline examples/before baseline.xml
 suitesentry baseline.xml examples/after --report-only
 ```
 
+When the source is a directory, you can require every expected shard before
+creating the snapshot. Generate the list from your build matrix as described
+below, then run `suitesentry-baseline reports baseline.xml --manifest expected.txt`.
+An invalid manifest, missing shard or malformed report exits with code 2 and
+creates no snapshot. A present empty testsuite counts as a downloaded shard.
+The run as a whole must still contain at least one test. Extra reports are
+included. Omit `--manifest` to keep the usual file or directory discovery.
+
 The snapshot preserves test identities and execution states, including mixed copies.
 It omits logs and timings, but names can still contain sensitive data. Store it
 outside report directories. The command refuses to replace an existing file.

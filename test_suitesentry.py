@@ -350,6 +350,28 @@ class Tests(unittest.TestCase):
             self.assertEqual(inventory(self.folder), {("", "x"): {"ran"}})
         self.assertEqual(sorted(checked), ["Run.XML", "results.xml"])
 
+    def test_nested_skipped_metadata_cannot_turn_a_testcase_into_a_skip(self):
+        baseline = self.folder / "baseline.xml"
+        current = self.folder / "current.xml"
+        baseline.write_text('<testsuite><testcase name="refund"/></testsuite>')
+        current.write_text(
+            '<testsuite><testcase name="refund">'
+            '<properties><skipped/></properties></testcase></testsuite>'
+        )
+
+        self.assertEqual(inventory(baseline), {("", "refund"): {"ran"}})
+        self.assertEqual(inventory(current), {("", "refund"): {"ran"}})
+        self.assertEqual(self.run_cli(baseline, current, "--json"), 0)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["newly_skipped"], [])
+        self.assertEqual(data["missing"], [])
+
+        current.write_text('<testsuite><testcase name="refund"><skipped/></testcase></testsuite>')
+        self.assertEqual(inventory(current), {("", "refund"): {"skipped"}})
+        self.assertEqual(self.run_cli(baseline, current, "--json"), 1)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["newly_skipped"], [{"classname": "", "name": "refund"}])
+
     def test_compact_json_is_one_line_and_equivalent_to_json(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--json"), 1)
         expected = json.loads(self.out.getvalue())

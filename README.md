@@ -91,6 +91,8 @@ Each input accepts a file or a directory searched recursively for *.xml. Use ded
 
 If both inputs point to the same file or directory, SuiteSentry warns on stderr. Check that you downloaded the two runs to separate locations. The warning leaves stdout (including `--json`) and the exit code unchanged.
 
+Use full option names. Earlier versions accepted `--rep` as `--report-only`, which could hide test loss in CI. Abbreviated options now exit with code 2 without printing a report.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | No loss detected, or valid comparison with --report-only |

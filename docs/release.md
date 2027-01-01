@@ -17,7 +17,7 @@
    ```sh
    python -m venv release-check
    # Activate the virtual environment, then:
-   python -m pip install --index-url https://test.pypi.org/simple/ --no-deps suitesentry==0.1.0
+   python -m pip install --index-url https://test.pypi.org/simple/ --no-deps suitesentry==0.2.0
    suitesentry --help
    suitesentry-baseline --help
    ```

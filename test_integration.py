@@ -1,8 +1,10 @@
 import io
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import action_runner
 import suitesentry
@@ -32,6 +34,54 @@ class Integration(unittest.TestCase):
             self.assertEqual(suitesentry_baseline.main(args), 2)
             self.assertEqual(suitesentry_baseline.main([args[0], str(self.current / "bad.xml")]), 2)
         self.assertEqual(self.snapshot.read_bytes(), original)
+
+    def test_snapshot_partial_write_leaves_no_output(self):
+        original_open = io.open
+
+        def partial_write_open(file, mode="r", *args, **kwargs):
+            stream = original_open(file, mode, *args, **kwargs)
+            if mode in ("xb", "wb"):
+                original_write = stream.write
+
+                def fail_after_prefix(data):
+                    original_write(data[:20])
+                    raise OSError("simulated write failure")
+
+                stream.write = fail_after_prefix
+            return stream
+
+        before = set(self.root.iterdir())
+        with patch("io.open", side_effect=partial_write_open):
+            with redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(suitesentry_baseline.main(
+                    [str(self.current), str(self.snapshot)]), 2)
+        self.assertIn("simulated write failure", error.getvalue())
+        self.assertFalse(self.snapshot.exists())
+        self.assertEqual(set(self.root.iterdir()), before)
+
+    def test_snapshot_preserves_racing_destination(self):
+        original_link = os.link
+        before = set(self.root.iterdir())
+
+        def racing_link(source, destination):
+            self.snapshot.write_bytes(b"another process's snapshot")
+            return original_link(source, destination)
+
+        with patch("os.link", side_effect=racing_link):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(suitesentry_baseline.main(
+                    [str(self.current), str(self.snapshot)]), 2)
+        self.assertEqual(self.snapshot.read_bytes(), b"another process's snapshot")
+        self.assertEqual(set(self.root.iterdir()), before | {self.snapshot})
+
+    def test_snapshot_link_failure_leaves_no_output(self):
+        before = set(self.root.iterdir())
+        with patch("os.link", side_effect=OSError("link unavailable")):
+            with redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(suitesentry_baseline.main(
+                    [str(self.current), str(self.snapshot)]), 2)
+        self.assertIn("link unavailable", error.getvalue())
+        self.assertEqual(set(self.root.iterdir()), before)
 
     def test_empty_baseline(self):
         self.report.write_text("<testsuite/>")

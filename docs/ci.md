@@ -21,6 +21,10 @@ included. Omit `--manifest` to keep the usual file or directory discovery.
 The snapshot preserves test identities and execution states, including mixed copies.
 It omits logs and timings, but names can still contain sensitive data. Store it
 outside report directories. The command refuses to replace an existing file.
+It publishes a snapshot only after writing and closing a temporary file in the
+output directory, using a hard link that cannot replace an existing destination.
+The destination filesystem must support hard links; otherwise the command fails
+with exit code 2. New snapshots retain the temporary file's restrictive permissions.
 Use a new filename for each update, compare against the previous baseline, then
 review removals before promoting the snapshot. Never refresh it from an untrusted PR.
 

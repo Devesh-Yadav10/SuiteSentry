@@ -1,6 +1,8 @@
 """Create a portable JUnit inventory from a trusted, complete test run."""
 import argparse
+import os
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -26,8 +28,18 @@ def main(argv=None):
                 if state == "skipped":
                     ET.SubElement(case, "skipped")
         data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-        with args.output.open("xb") as stream:
-            stream.write(data)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb", dir=args.output.parent, delete=False
+            ) as stream:
+                temporary_path = Path(stream.name)
+                stream.write(data)
+            # Publish only after a successful close, without replacing a race winner.
+            os.link(temporary_path, args.output)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink()
     except (OSError, ValueError) as exc:
         print(f"suitesentry-baseline: {exc}", file=sys.stderr)
         return 2

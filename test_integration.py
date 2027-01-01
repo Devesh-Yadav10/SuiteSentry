@@ -107,6 +107,25 @@ class Integration(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 suitesentry.inventory(self.current, manifest=self.manifest)
 
+    def test_invalid_utf8_manifest_names_the_file_for_both_commands(self):
+        self.manifest.write_bytes(b"run.XML\n\xff")
+        commands = (
+            lambda: suitesentry.main(
+                [str(self.report), str(self.current), "--manifest", str(self.manifest)]
+            ),
+            lambda: suitesentry_baseline.main(
+                [str(self.current), str(self.snapshot), "--manifest", str(self.manifest)]
+            ),
+        )
+        for command in commands:
+            with self.subTest(command=command), redirect_stderr(io.StringIO()) as err, redirect_stdout(
+                io.StringIO()
+            ) as out:
+                self.assertEqual(command(), 2)
+            self.assertIn("manifest", err.getvalue())
+            self.assertIn("UTF-8", err.getvalue())
+            self.assertFalse(out.getvalue())
+
     def test_manifest_rejects_external_symlink(self):
         outside = self.root / "outside.xml"
         outside.write_text("<testsuite/>")

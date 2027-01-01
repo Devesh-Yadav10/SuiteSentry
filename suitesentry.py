@@ -23,7 +23,10 @@ def check_shards(directory, manifest):
     """Check expected reports against the same discovery rules as inventory."""
     if not directory.is_dir():
         raise ValueError("--manifest requires a current report directory")
-    expected = manifest.read_text(encoding="utf-8-sig").splitlines()
+    try:
+        expected = manifest.read_text(encoding="utf-8-sig").splitlines()
+    except UnicodeDecodeError:
+        raise ValueError(f"{manifest}: manifest must be UTF-8 text") from None
     if not expected:
         raise ValueError(f"{manifest}: empty manifest")
     for line, name in enumerate(expected, 1):

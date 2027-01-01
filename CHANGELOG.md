@@ -2,6 +2,9 @@
 
 ## 0.2.0 (unreleased)
 
+- Invalid UTF-8 shard manifests now name the manifest and suggest UTF-8 on stderr. Comparison and
+  snapshot commands return 2 without writing output.
+
 - Pass `--manifest expected.txt` to `suitesentry-baseline` to check for missing shards before writing a snapshot. Missing, malformed or invalid inputs return 2. Existing snapshots are preserved.
 - Use `suitesentry baseline/ current/ --markdown` for a CI summary with totals and up to five example identities per category. Choose one of `--markdown` or `--json`. Exit codes are unchanged.
 - Try the [five JUnit reporter examples](examples/reporters/README.md) for Gradle, Playwright, Vitest, Go and .NET. The new regression tests check missing and newly skipped identities. A newly added skipped test alone does not fail the comparison.

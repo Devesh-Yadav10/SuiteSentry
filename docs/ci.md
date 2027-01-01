@@ -47,6 +47,11 @@ from your build matrix before downloading artifacts. Extra XML files are also
 compared. A present empty testsuite is valid. Missing files, malformed XML,
 absolute paths and parent traversal are input errors.
 
+Both commands list up to ten distinct missing or external paths in manifest
+order on stderr, shortening long names and counting any additional paths.
+For example, if only `mac.xml` arrives for a three-platform run, the same
+error can identify both `linux.xml` and `windows.xml`.
+
 ## Why a missing test can look like a clean run
 
 SuiteSentry scans every XML file under the current report directory. A report left

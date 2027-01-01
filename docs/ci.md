@@ -10,6 +10,11 @@ suitesentry-baseline examples/before baseline.xml
 suitesentry baseline.xml examples/after --report-only
 ```
 
+Choose a new output filename ending in `.xml` (case-insensitive, so `.XML` also
+works). Directory scans only discover XML files. Other output names return
+exit code 2 without writing a snapshot. You can still compare an existing
+report with any extension by passing its file path explicitly.
+
 When the source is a directory, you can require every expected shard before
 creating the snapshot. Generate the list from your build matrix as described
 below, then run `suitesentry-baseline reports baseline.xml --manifest expected.txt`.

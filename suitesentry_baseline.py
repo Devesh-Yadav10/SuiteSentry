@@ -12,10 +12,12 @@ from suitesentry import inventory
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("output", type=Path, help="new XML file outside the source directory")
+    parser.add_argument("output", type=Path, help="new .xml file outside the source directory")
     parser.add_argument("--manifest", type=Path, help="expected source XML paths, one per line")
     args = parser.parse_args(argv)
     try:
+        if args.output.suffix.lower() != ".xml":
+            raise ValueError("use a .xml filename for the baseline so directory scans can find it")
         if args.source.is_dir() and args.output.resolve().is_relative_to(args.source.resolve()):
             raise ValueError("keep the baseline outside the report directory")
         tests = inventory(args.source, manifest=args.manifest)

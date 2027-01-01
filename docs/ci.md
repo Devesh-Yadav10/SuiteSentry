@@ -10,6 +10,11 @@ suitesentry-baseline examples/before baseline.xml
 suitesentry baseline.xml examples/after --report-only
 ```
 
+Choose a new output filename ending in `.xml` (case-insensitive, so `.XML` also
+works). Directory scans only discover XML files. Other output names return
+exit code 2 without writing a snapshot. You can still compare an existing
+report with any extension by passing its file path explicitly.
+
 When the source is a directory, you can require every expected shard before
 creating the snapshot. Generate the list from your build matrix as described
 below, then run `suitesentry-baseline reports baseline.xml --manifest expected.txt`.
@@ -100,6 +105,135 @@ or newly skipped tests, the status is `clean`, even if tests were added.
 Otherwise it reports `losses detected` and exits 1, or
 `losses detected in report-only mode` and exits 0 with `report-only: 'true'`.
 Invalid input exits 2 without appending a summary or outputs.
+
+## Reuse a trusted default-branch baseline artifact
+
+The following two workflows use the bundled synthetic reports and a single
+Linux/Python 3.12 test selection. Copy them into a repository that contains
+those fixtures to try the example. For a real project, replace each sample
+report input with the corresponding complete, successful test run, keeping
+the platform and test selection identical.
+
+First, save this as `.github/workflows/trusted-baseline.yml`. The producer
+runs only on pushes to the protected default branch (here `main`), not on
+pull requests. The artifact includes the exact source commit and a fresh
+snapshot; its name includes the workflow attempt so reruns do not replace it.
+
+```yaml
+name: Trusted JUnit baseline
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install suitesentry==0.1.0
+      - name: Snapshot complete reports
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/trusted-baseline"
+          suitesentry-baseline examples/before "$RUNNER_TEMP/trusted-baseline/baseline.xml"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/trusted-baseline/source-sha.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: suitesentry-baseline-linux-py312-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trusted-baseline/
+          retention-days: 14
+          if-no-files-found: error
+```
+
+Then save this as `.github/workflows/compare-baseline.yml`. It uses the PR
+base SHA, not the PR head or a run chosen by artifact name alone. It lists
+only successful push runs of the named producer workflow in the base
+repository on `main`. The [GitHub CLI](https://cli.github.com/manual/gh_run_list)
+selects a run ID and its attempt; downloading an exact named artifact from
+that ID avoids mixing runs. The consumer uses a read-only token and
+separate fresh directories.
+
+```yaml
+name: Compare JUnit baseline
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install suitesentry==0.1.0
+      - name: Compare with the trusted base commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if ! selection=$(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow trusted-baseline.yml --branch main --event push \
+            --status success --commit "$BASE_SHA" --limit 1 \
+            --json databaseId,attempt \
+            --jq '.[0] // empty | [.databaseId, .attempt] | @tsv'); then
+            echo "Could not look up the trusted baseline workflow" >&2
+            exit 2
+          fi
+          read -r run_id attempt <<< "$selection"
+          if [[ ! "$run_id" =~ ^[0-9]+$ || ! "$attempt" =~ ^[0-9]+$ ]]; then
+            echo "No successful trusted baseline run for $BASE_SHA" >&2
+            exit 2
+          fi
+          baseline=$(mktemp -d "$RUNNER_TEMP/baseline.XXXXXX")
+          current=$(mktemp -d "$RUNNER_TEMP/current.XXXXXX")
+          if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
+            --name "suitesentry-baseline-linux-py312-$attempt" --dir "$baseline"; then
+            echo "Trusted baseline artifact unavailable (possibly expired)" >&2
+            exit 2
+          fi
+          if [[ ! -f "$baseline/baseline.xml" || ! -f "$baseline/source-sha.txt" ]] ||
+             [[ "$(cat "$baseline/source-sha.txt")" != "$BASE_SHA" ]]; then
+            echo "Trusted baseline missing files or wrong source commit" >&2
+            exit 2
+          fi
+          cp examples/after/*.xml "$current/"
+          suitesentry "$baseline/baseline.xml" "$current" --json
+```
+
+The synthetic comparison exits 1: one test is missing and one newly
+skipped. Matching reports exit 0; malformed or missing reports exit 2.
+The consumer never executes downloaded artifact contents or uploads a
+baseline. The optional `--report-only` mode is useful during rollout, but
+does not turn invalid or missing input into success.
+
+On first use, wait until a trusted push workflow for the PR base commit
+succeeds before enabling the comparison as a required check. If there is
+no successful run or the artifact expired, the example fails closed
+instead of silently comparing to a different commit or creating a
+baseline from the PR. Rerun the trusted producer for that commit or update
+the PR to a base with a retained, reviewed snapshot. Do not extend token
+permissions or use `pull_request_target` to get around a failure.
+
+Review intentional removals in the PR; once approved and merged, the new
+complete default-branch run creates its own baseline. Protect the default
+branch and review changes to the workflows and test selection as well as
+the application code: a PR check is not a tamper-proof policy boundary.
+Use artifact retention consistent with your review window and data
+sensitivity. Test names can contain sensitive data; never upload private
+reports to a public artifact.
 
 ## Initial performance measurements
 

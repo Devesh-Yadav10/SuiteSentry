@@ -47,6 +47,32 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.run_cli(before, after), 0)
         self.assertEqual(self.err.getvalue(), "")
 
+    def test_baseline_rejects_undiscoverable_names_before_writing(self):
+        existing = self.folder / "snapshot.txt"
+        existing.write_bytes(b"keep me")
+        missing = self.folder / "snapshot"
+        for output in (existing, missing):
+            with self.subTest(output=output), redirect_stderr(io.StringIO()) as err:
+                with patch("suitesentry_baseline.tempfile.NamedTemporaryFile") as temp:
+                    self.assertEqual(baseline([str(self.before), str(output)]), 2)
+                    temp.assert_not_called()
+                self.assertIn(".xml", err.getvalue())
+        self.assertEqual(existing.read_bytes(), b"keep me")
+        self.assertFalse(missing.exists())
+
+    def test_baseline_xml_suffix_is_discoverable_in_either_case(self):
+        for suffix in (".xml", ".XML"):
+            with self.subTest(suffix=suffix):
+                output = self.folder / ("snapshot" + suffix)
+                self.assertEqual(baseline([str(self.before), str(output)]), 0)
+                self.assertEqual(inventory(self.folder), inventory(self.before))
+                output.unlink()
+
+    def test_explicit_comparison_input_may_have_another_suffix(self):
+        source = self.folder / "input.txt"
+        source.write_text('<testsuite><testcase name="a"/></testsuite>')
+        self.assertEqual(self.run_cli(source, source), 0)
+
     def test_baseline_manifest_allows_empty_shard_and_keeps_extra_tests(self):
         reports = self.folder / "reports"
         reports.mkdir()
@@ -169,6 +195,13 @@ class Tests(unittest.TestCase):
             self.assertEqual(exc.exception.code, 2)
             self.assertIn("not allowed with argument", self.err.getvalue())
             self.assertEqual(self.out.getvalue(), "")
+
+    def test_abbreviated_report_only_is_rejected(self):
+        with self.assertRaises(SystemExit) as error:
+            self.run_cli(self.before, self.after, "--rep")
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn("--rep", self.err.getvalue())
 
     def test_report_only(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--report-only"), 0)
@@ -339,3 +372,28 @@ class Tests(unittest.TestCase):
         data = json.loads(self.out.getvalue())
         self.assertEqual(data["newly_skipped"], [{"classname": "", "name": "refund"}])
 
+    def test_compact_json_is_one_line_and_equivalent_to_json(self):
+        self.assertEqual(self.run_cli(self.before, self.after, "--json"), 1)
+        expected = json.loads(self.out.getvalue())
+        self.assertEqual(self.run_cli(self.before, self.after, "--compact-json"), 1)
+        lines = self.out.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(json.loads(lines[0]), expected)
+        self.assertEqual(self.run_cli(self.before, self.after, "--json", "--compact-json"), 1)
+        self.assertEqual(len(self.out.getvalue().splitlines()), 1)
+        self.assertEqual(json.loads(self.out.getvalue()), expected)
+
+    def test_compact_json_exit_codes_and_invalid_input(self):
+        self.assertEqual(self.run_cli(self.before, self.after, "--compact-json", "--report-only"), 0)
+        self.assertEqual(len(self.out.getvalue().splitlines()), 1)
+        bad = self.folder / "broken.xml"
+        bad.write_text("<broken", encoding="utf-8")
+        self.assertEqual(self.run_cli(self.before, bad, "--compact-json"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+
+    def test_compact_json_and_markdown_are_mutually_exclusive(self):
+        with self.assertRaises(SystemExit) as exc:
+            self.run_cli(self.before, self.after, "--compact-json", "--markdown")
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("--markdown cannot be combined with --compact-json", self.err.getvalue())
+        self.assertEqual(self.out.getvalue(), "")

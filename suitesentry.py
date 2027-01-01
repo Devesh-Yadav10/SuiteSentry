@@ -129,15 +129,18 @@ def print_markdown(result):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("current", type=Path)
     parser.add_argument("--manifest", type=Path, help="expected current XML paths, one per line")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--markdown", action="store_true", help="render a bounded Markdown summary")
+    parser.add_argument("--compact-json", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
+    if args.markdown and args.compact_json:
+        parser.error("--markdown cannot be combined with --compact-json")
     runs = []
     for side, path in (("baseline", args.baseline), ("current", args.current)):
         try:
@@ -156,8 +159,11 @@ def main(argv=None):
     if same_input:
         print("suitesentry: warning: baseline and current point to the same location. "
               "Check the artifact paths for both runs.", file=sys.stderr)
-    if args.json:
-        print(json.dumps(result, indent=2))
+    if args.json or args.compact_json:
+        if args.compact_json:
+            print(json.dumps(result, separators=(",", ":")))
+        else:
+            print(json.dumps(result, indent=2))
     elif args.markdown:
         print_markdown(result)
     else:

@@ -57,6 +57,17 @@ The manifest is optional. The action appends counts to the job summary and
 exports `missing` and `newly_skipped` step outputs. It never puts test names in
 the summary. Omit report-only to fail on loss. Invalid input always fails.
 
+The local checkout (`uses: ./`) adds four numeric outputs to those in the
+pinned release. `baseline` and `current` count unique tests in each run.
+`added` counts tests found only in the current run. `mixed` counts tests
+both executed and skipped in the current run, including across shards.
+
+The local action also reports a status in the job summary. With no missing
+or newly skipped tests, the status is `clean`, even if tests were added.
+Otherwise it reports `losses detected` and exits 1, or
+`losses detected in report-only mode` and exits 0 with `report-only: 'true'`.
+Invalid input exits 2 without appending a summary or outputs.
+
 ## Initial performance measurements
 
 Single local samples on CPython 3.12.16, Linux x86-64, with tracemalloc enabled.

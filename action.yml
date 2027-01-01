@@ -20,6 +20,18 @@ outputs:
   newly_skipped:
     description: Number of newly skipped tests
     value: ${{ steps.compare.outputs.newly_skipped }}
+  added:
+    description: Number of tests present only in the current run
+    value: ${{ steps.compare.outputs.added }}
+  mixed:
+    description: Number of tests both executed and skipped in the current run
+    value: ${{ steps.compare.outputs.mixed }}
+  baseline:
+    description: Number of unique tests in the baseline
+    value: ${{ steps.compare.outputs.baseline }}
+  current:
+    description: Number of unique tests in the current run
+    value: ${{ steps.compare.outputs.current }}
 runs:
   using: composite
   steps:

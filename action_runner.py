@@ -29,15 +29,23 @@ def run(env):
         return status
     result = json.loads(report.getvalue())
     counts = {k: len(result[k]) for k in ("missing", "newly_skipped", "added", "mixed")}
+    comparison = "clean"
+    if counts["missing"] or counts["newly_skipped"]:
+        comparison = "losses detected"
+        if mode == "true":
+            comparison += " in report-only mode"
     with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         print("## SuiteSentry", file=summary)
+        print(f"\nStatus: {comparison}", file=summary)
         print(f"\nUnique tests: {result['baseline']} → {result['current']}\n", file=summary)
         print("| Change | Count |\n|---|---:|", file=summary)
         for key, count in counts.items():
             print(f"| {key.replace('_', ' ')} | {count} |", file=summary)
     with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        for key in ("missing", "newly_skipped"):
-            print(f"{key}={counts[key]}", file=output)
+        for key, count in counts.items():
+            print(f"{key}={count}", file=output)
+        for key in ("baseline", "current"):
+            print(f"{key}={result[key]}", file=output)
     return status
 
 

@@ -9,7 +9,7 @@
 
 SuiteSentry compares two JUnit XML inventories across files and CI shards. It flags missing tests and tests that stopped running because they became skipped. Use it alongside your test runner. A failing test still counts as executed.
 
-[Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+[Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [Wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
 ## Make your first contribution
 

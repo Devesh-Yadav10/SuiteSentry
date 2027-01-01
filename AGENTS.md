@@ -14,6 +14,18 @@ python -m unittest -v
 
 The sample has three tests on each side. Look for missing refund and newly skipped coupon. Report-only returns 0 here. Without it, expect 1. Invalid input still returns 2.
 
+## Check the affected interface
+
+For local examples and a walkthrough, see the [wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki). Run the relevant command before the full suite.
+
+| Change | Focused check |
+| --- | --- |
+| XML, comparison, CLI or snapshots | `python -m unittest -v test_suitesentry` |
+| GitHub Action or integration behavior | `python -m unittest -v test_integration` |
+| Reporter fixtures | `python -m unittest -v test_reporters` |
+
+For CLI changes, check stdout, stderr and exit status separately. With the bundled sample, `python suitesentry.py examples/before examples/after --json` should produce valid JSON even though it exits 1. Check that missing, newly_skipped and added each contain one item.
+
 ## Where to work
 
 - In `suitesentry.py`, see `inventory` for JUnit parsing, `check_shards` for manifests, `compare` for matching and `main` for output and exit codes. Add focused tests in `test_suitesentry.py`.

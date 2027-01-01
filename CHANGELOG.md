@@ -1,6 +1,8 @@
 # Release notes
 
-## 0.2.0 (unreleased)
+## [0.2.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.2.0)
+
+- Use `--compact-json` for single-line output. Diagnostics now identify empty reports and list missing shards. The Action exposes baseline, current, missing, newly_skipped, added and mixed counts.
 
 - Pass `--manifest expected.txt` to `suitesentry-baseline` to check for missing shards before writing a snapshot. Missing, malformed or invalid inputs return 2. Existing snapshots are preserved.
 - Use `suitesentry baseline/ current/ --markdown` for a CI summary with totals and up to five example identities per category. Choose one of `--markdown` or `--json`. Exit codes are unchanged.

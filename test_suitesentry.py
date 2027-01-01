@@ -1,6 +1,9 @@
 import html
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -204,6 +207,34 @@ class Tests(unittest.TestCase):
         self.assertEqual(result.count("2 more"), 4)
         self.assertEqual(self.run_cli(old, new, "--markdown", "--report-only"), 0)
         self.assertEqual(self.out.getvalue(), result)
+
+    def test_markdown_stdout_encoding(self):
+        before = ET.Element("testsuite")
+        for i in range(6):
+            ET.SubElement(before, "testcase", classname="Café", name=f"café*{i}")
+        old = self.folder / "before.xml"
+        ET.ElementTree(before).write(old, encoding="utf-8")
+        self.file.write_text("<testsuite/>")
+
+        for encoding in ("ascii", "utf-8"):
+            for flags, status in [((), 1), (("--report-only",), 0)]:
+                with self.subTest(encoding=encoding, flags=flags):
+                    result = subprocess.run(
+                        [sys.executable, "suitesentry.py", old, self.file, "--markdown", *flags],
+                        env=dict(os.environ, PYTHONIOENCODING=encoding),
+                        capture_output=True, encoding=encoding,
+                    )
+                    self.assertEqual(result.stderr, "")
+                    self.assertEqual(result.returncode, status)
+                    self.assertNotIn("*", result.stdout)
+                    report = html.unescape(result.stdout)
+                    for i in range(5):
+                        self.assertIn(f"'Café' :: 'café*{i}'", report)
+                    self.assertNotIn("café*5", report)
+                    self.assertIn("… 1 more", report)
+                    if encoding == "utf-8":
+                        self.assertIn("café", result.stdout)
+                        self.assertIn("… 1 more", result.stdout)
 
     def test_markdown_empty_categories_and_input_error(self):
         self.assertEqual(self.run_cli(self.before, self.before, "--markdown"), 0)

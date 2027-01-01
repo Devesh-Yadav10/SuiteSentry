@@ -119,6 +119,12 @@ def markdown_name(value):
 
 
 def print_markdown(result):
+    def print_example(line):
+        encoding = getattr(sys.stdout, "encoding", None)
+        if encoding:
+            line = line.encode(encoding, errors="xmlcharrefreplace").decode(encoding)
+        print(line)
+
     categories = ("missing", "newly_skipped", "added", "mixed")
     limit = 5
     print("## SuiteSentry comparison\n")
@@ -133,9 +139,9 @@ def print_markdown(result):
         if not rows:
             print("- None")
         for item in rows[:limit]:
-            print(f"- {markdown_name(item['classname'])} :: {markdown_name(item['name'])}")
+            print_example(f"- {markdown_name(item['classname'])} :: {markdown_name(item['name'])}")
         if len(rows) > limit:
-            print(f"- … {len(rows) - limit} more")
+            print_example(f"- … {len(rows) - limit} more")
 
 
 def main(argv=None):

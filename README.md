@@ -1,15 +1,23 @@
 # SuiteSentry
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo.png">
+  <img src="docs/demo.gif" width="100%" alt="SuiteSentry reports three tests in each run. Cart refund is missing, coupon is newly skipped and shipping was added.">
+</picture>
+
 [![PyPI version](https://img.shields.io/pypi/v/suitesentry?logo=pypi)](https://pypi.org/project/suitesentry/)
 [![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-SuiteSentry-blue?logo=github)](https://github.com/marketplace/actions/suitesentry)
 [![Tests](https://github.com/Devesh-Yadav10/SuiteSentry/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Devesh-Yadav10/SuiteSentry/actions/workflows/tests.yml)
 [![PyPI monthly downloads](https://img.shields.io/pypi/dm/suitesentry?label=PyPI%20downloads%2Fmonth)](https://pypistats.org/packages/suitesentry)
 
+[![GitHub release](https://img.shields.io/github/v/release/Devesh-Yadav10/SuiteSentry)](https://github.com/Devesh-Yadav10/SuiteSentry/releases/latest)
+[![Contributors](https://img.shields.io/github/contributors/Devesh-Yadav10/SuiteSentry)](https://github.com/Devesh-Yadav10/SuiteSentry/graphs/contributors)
+
 **Three tests yesterday. Three today. Where did the refund test go?**
 
 SuiteSentry compares two JUnit XML inventories across files and CI shards. It flags missing tests and tests that stopped running because they became skipped. Use it alongside your test runner. A failing test still counts as executed.
 
-[Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [Wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+[Search the guide](https://devesh-yadav10.github.io/SuiteSentry/#guide) · [Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [Wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
 ## Make your first contribution
 
@@ -141,11 +149,25 @@ python examples/consume_json.py examples/before examples/not-present.xml  # exit
 
 ## How matching works
 
+```mermaid
+flowchart TD
+    A["Trusted JUnit reports"] --> B["Baseline inventory"]
+    C["Current JUnit reports"] --> D["Check expected shards if requested"]
+    D --> E["Current inventory"]
+    B --> F["Compare classname and test name"]
+    E --> F
+    F --> G["CLI report and exit code"]
+    F --> H["Action counts and job summary"]
+```
+
+
 The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
 
 An empty current testsuite reports all baseline identities as missing. An empty directory or a zero-byte XML report is an input error. Only conventional testcase elements and direct skipped, error and failure children are interpreted. No schema validation. XML is parsed in memory. Use bounded, trusted artifacts and avoid publishing reports containing sensitive test names.
 
 ## Development
+
+[Coverage and benchmarks](docs/quality.md) · [Security policy](SECURITY.md) · [OpenSSF Scorecard runs](https://github.com/Devesh-Yadav10/SuiteSentry/actions/workflows/scorecard.yml)
 
 Run `python -m unittest -v` from the project root. Sample reports are synthetic. Real-world reporter feedback is welcome.
 

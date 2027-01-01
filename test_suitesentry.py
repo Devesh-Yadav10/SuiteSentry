@@ -26,6 +26,27 @@ class Tests(unittest.TestCase):
         with redirect_stdout(self.out), redirect_stderr(self.err):
             return main(list(map(str, args)))
 
+    def test_equivalent_relative_paths_warn_without_changing_json(self):
+        alias = self.after / ".." / "before"
+        self.assertEqual(self.run_cli(self.before, alias, "--json"), 0)
+        self.assertIn("same location", self.err.getvalue())
+        baseline = inventory(self.before)
+        self.assertEqual(json.loads(self.out.getvalue()), compare(baseline, baseline))
+
+    def test_same_report_file_warns_in_report_only_mode(self):
+        self.file.write_text('<testsuite><testcase name="x"/></testsuite>')
+        self.assertEqual(self.run_cli(self.file, self.file, "--report-only"), 0)
+        self.assertIn("same location", self.err.getvalue())
+        self.assertNotIn("warning", self.out.getvalue())
+
+    def test_distinct_directories_with_identical_reports_do_not_warn(self):
+        before, after = self.folder / "before", self.folder / "after"
+        for directory in (before, after):
+            directory.mkdir()
+            (directory / "run.xml").write_text('<testsuite><testcase name="x"/></testsuite>')
+        self.assertEqual(self.run_cli(before, after), 0)
+        self.assertEqual(self.err.getvalue(), "")
+
     def test_baseline_manifest_allows_empty_shard_and_keeps_extra_tests(self):
         reports = self.folder / "reports"
         reports.mkdir()

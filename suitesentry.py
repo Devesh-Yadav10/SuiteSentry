@@ -139,6 +139,14 @@ def main(argv=None):
             print(f"suitesentry: {side}: {exc}", file=sys.stderr)
             return 2
     result = compare(*runs)
+    # A failed identity check should not invalidate reports we already read.
+    try:
+        same_input = args.baseline.samefile(args.current)
+    except OSError:
+        same_input = False
+    if same_input:
+        print("suitesentry: warning: baseline and current point to the same location. "
+              "Check the artifact paths for both runs.", file=sys.stderr)
     if args.json:
         print(json.dumps(result, indent=2))
     elif args.markdown:

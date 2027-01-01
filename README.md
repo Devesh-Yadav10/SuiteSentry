@@ -89,6 +89,8 @@ python suitesentry.py reports/baseline reports/current --json
 
 Each input accepts a file or a directory searched recursively for *.xml. Use dedicated report directories. To install the console command from this checkout, run `python -m pip install .` in a virtual environment, then `suitesentry --help`.
 
+If both inputs point to the same file or directory, SuiteSentry warns on stderr. Check that you downloaded the two runs to separate locations. The warning leaves stdout (including `--json`) and the exit code unchanged.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | No loss detected, or valid comparison with --report-only |

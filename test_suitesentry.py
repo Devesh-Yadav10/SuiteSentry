@@ -508,3 +508,28 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["newly_skipped"], [])
         self.assertEqual(result["added"], [])
         self.assertEqual(result["mixed"], [{"classname": "A&B", "name": 'say "hi"'}])
+
+    def test_existing_baseline_destination_reports_path_without_temp_filename(self):
+        saved = self.folder / "saved.xml"
+        sentinel = b"keep this baseline"
+        saved.write_bytes(sentinel)
+        before_files = sorted(p.name for p in self.folder.iterdir())
+
+        with redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(baseline([str(self.before), str(saved)]), 2)
+        message = error.getvalue()
+        self.assertIn("suitesentry-baseline:", message)
+        self.assertIn(str(saved), message)
+        self.assertIn("choose a new filename", message)
+        self.assertNotIn("FileExistsError", message)
+        self.assertEqual(
+            message,
+            f"suitesentry-baseline: baseline already exists: {saved}; choose a new filename\n",
+        )
+        self.assertEqual(saved.read_bytes(), sentinel)
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), before_files)
+
+        with redirect_stderr(io.StringIO()) as other:
+            self.assertEqual(baseline([str(self.folder / "missing"), str(self.file)]), 2)
+        self.assertIn("suitesentry-baseline:", other.getvalue())
+        self.assertNotIn("choose a new filename", other.getvalue())

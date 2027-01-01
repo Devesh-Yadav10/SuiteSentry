@@ -33,6 +33,20 @@ class Tests(unittest.TestCase):
         baseline = inventory(self.before)
         self.assertEqual(json.loads(self.out.getvalue()), compare(baseline, baseline))
 
+    def test_samefile_oserror_preserves_comparison(self):
+        args = (self.before, self.after, "--json")
+        self.assertEqual(self.run_cli(*args), 1)
+        expected = json.loads(self.out.getvalue())
+
+        for flags, status in [((), 1), (("--report-only",), 0)]:
+            with self.subTest(flags=flags):
+                with patch.object(Path, "samefile", side_effect=OSError) as samefile:
+                    result = self.run_cli(*args, *flags)
+                samefile.assert_called_once_with(self.after)
+                self.assertEqual(result, status)
+                self.assertEqual(json.loads(self.out.getvalue()), expected)
+                self.assertNotIn("same location", self.err.getvalue())
+
     def test_same_report_file_warns_in_report_only_mode(self):
         self.file.write_text('<testsuite><testcase name="x"/></testsuite>')
         self.assertEqual(self.run_cli(self.file, self.file, "--report-only"), 0)

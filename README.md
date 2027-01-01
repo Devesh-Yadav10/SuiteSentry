@@ -21,6 +21,8 @@ SuiteSentry compares two JUnit XML inventories across files and CI shards. It fl
 
 [Reproduce a pytest experiment](docs/pytest-pilot.md) where all 11 selected tests passed but one deliberately deselected regression test was missing.
 
+[Try the tox and Hatch recipes](docs/equal-totals.md) to detect swapped or newly skipped tests when totals stay equal.
+
 ## Make your first contribution
 
 New to open source? Try the [offline example](#try-it-offline) with Python 3.10+ or start with a documentation change. No extra packages required.

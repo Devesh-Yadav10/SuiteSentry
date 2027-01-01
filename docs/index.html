@@ -2,6 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="logo.png" />
   <title>SuiteSentry · Catch missing tests in CI</title>
   <meta
     name="description"
@@ -328,21 +329,21 @@
         font-size: clamp(36px, 10vw, 54px);
       }
     }
+    #guide {padding:42px 0;border-top:1px solid #cdd7ce}
+    #guide input {width:100%;font:inherit;padding:14px;border:1px solid #8b9a97;border-radius:10px}
+    #guide details {border-bottom:1px solid #cdd7ce;padding:16px 0}
+    #guide summary {cursor:pointer;font-weight:700}
+    #guide p {max-width:72ch;overflow-wrap:anywhere}
+    #guide code {background:#e5eee9;padding:2px}
+    #guide :focus-visible {outline:3px solid #13724b;outline-offset:3px}
+    @media(max-width:620px){header nav a:first-child{display:block}header nav{gap:10px}}
   </style>
   <header>
     <a href="./" class="brand"
-      ><svg width="33" height="36" viewBox="0 0 34 36" aria-hidden="true">
-        <path fill="#14392b" d="M17 0 33 6v10q0 12-16 20Q1 28 1 16V6Z" />
-        <path
-          d="m9 16 6 6L26 10"
-          fill="none"
-          stroke="#c1f578"
-          stroke-width="4"
-        /></svg
-      >SuiteSentry</a
+      ><img src="logo.png" width="36" height="36" alt="" style="border-radius:9px">SuiteSentry</a
     >
     <nav>
-      <a href="#install">Install</a><a href="#examples">Examples</a
+      <a href="#guide">Guide</a><a href="#install">Install</a><a href="#examples">Examples</a
       ><a
         href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/docs/ci.md"
         >CI guide</a
@@ -438,6 +439,25 @@ suitesentry baseline/ current/ --report-only</code></pre>
         >Validate expected shards in CI ↗</a
       >
     </section>
+    <section id="guide">
+      <small>03 / Field guide</small>
+      <h2>Read your results</h2>
+      <label for="find">Search the guide</label>
+      <input id="find" type="search" placeholder="Try manifest, exit code or skipped" />
+      <p id="matches" role="status"></p>
+      <details><summary>Why did the total stay the same?</summary>
+        <p>SuiteSentry groups JUnit cases by the exact classname and name across shards. In the example, shipping replaces refund. A rename also appears as one missing and one added test. Check the diff before replacing a baseline.</p></details>
+      <details><summary>What counts as skipped or mixed?</summary>
+        <p>A previously executed test becomes newly skipped if all current copies skip it. A test that both runs and skips across shards is mixed. Failure and error markers still count as execution.</p></details>
+      <details><summary>Which exit code should CI expect?</summary>
+        <p>0 means no losses or a valid report in report-only mode. 1 means missing or newly skipped tests. 2 means invalid arguments or input, even with <code>--report-only</code>. Read stderr before parsing JSON.</p></details>
+      <details><summary>How do I validate a shard manifest?</summary>
+        <p>List expected XML paths relative to the source directory, one per line. Run <code>suitesentry-baseline reports/ trusted.xml --manifest shards.txt</code> on a trusted run. Keep the new snapshot outside the input directory. Compare with <code>suitesentry trusted.xml current/ --manifest shards.txt</code>.</p></details>
+      <details><summary>Can I use JSON or Markdown in GitHub Actions?</summary>
+        <p>Use <code>--compact-json</code> for a single line or <code>--markdown</code> for totals and up to five examples per category. The <a href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/docs/ci.md">CI guide</a> covers the Action. Keep coverage XML separate from JUnit files.</p></details>
+      <details><summary>Where can I contribute or check project quality?</summary>
+        <p>Start with the <a href="https://github.com/Devesh-Yadav10/SuiteSentry/issues/85">newcomer guide</a>, browse the <a href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/ROADMAP.md">roadmap</a> or reproduce the <a href="https://github.com/Devesh-Yadav10/SuiteSentry/blob/main/docs/quality.md">coverage and performance checks</a>. Use the <a href="https://github.com/Devesh-Yadav10/SuiteSentry/security/policy">security policy</a> for private reports.</p></details>
+    </section>
   </main>
   <footer>
     <b>SuiteSentry · MIT</b>
@@ -454,6 +474,19 @@ suitesentry baseline/ current/ --report-only</code></pre>
   </footer>
   <script>
     const el = (id) => document.getElementById(id);
+    const entries = [...document.querySelectorAll("#guide details")];
+    el("find").addEventListener("input", (event) => {
+      const words = event.target.value.trim().toLowerCase().split(/\s+/);
+      let count = 0;
+      for (const entry of entries) {
+        const text = entry.textContent.toLowerCase();
+        entry.hidden = !words.every(word => text.includes(word));
+        if (!entry.hidden) count++;
+      }
+      el("matches").textContent = !words[0] ? "" : count
+        ? count + (count === 1 ? " result" : " results")
+        : "No matches. Try a shorter phrase.";
+    });
     let restored = false;
     el("toggle").onclick = () => {
       restored = !restored;

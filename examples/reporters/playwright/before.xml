@@ -1,0 +1,9 @@
+<testsuites id="" name="" tests="3" failures="0" skipped="0" errors="0">
+  <testsuite name="a.spec.js" tests="2" failures="0" skipped="0" errors="0">
+    <testcase name="keep" classname="a.spec.js" />
+    <testcase name="remove" classname="a.spec.js" />
+  </testsuite>
+  <testsuite name="b.spec.js" tests="1" failures="0" skipped="0" errors="0">
+    <testcase name="pause" classname="b.spec.js" />
+  </testsuite>
+</testsuites>

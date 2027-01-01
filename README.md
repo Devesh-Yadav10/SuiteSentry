@@ -77,6 +77,8 @@ provide a manifest with the expected current shard paths; see the CI guide.
 
 ## Use in CI
 
+See [tested JUnit examples](examples/reporters/README.md) for Vitest, Playwright, Gradle, Go and .NET.
+
 [Create a baseline, verify expected shards and use the GitHub Action](docs/ci.md)
 
 Save XML artifacts from a trusted complete run of your default branch. Download them into a separate directory from the current run. Gather all shards for the same platform and test selection before comparing. Start with --report-only while checking for expected differences.

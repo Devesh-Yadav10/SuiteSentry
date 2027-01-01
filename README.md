@@ -19,6 +19,8 @@ SuiteSentry compares two JUnit XML inventories across files and CI shards. It fl
 
 [Search the guide](https://devesh-yadav10.github.io/SuiteSentry/#guide) · [Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [Wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
+[Reproduce a pytest experiment](docs/pytest-pilot.md) where all 11 selected tests passed but one deliberately deselected regression test was missing.
+
 ## Make your first contribution
 
 New to open source? Try the [offline example](#try-it-offline) with Python 3.10+ or start with a documentation change. No extra packages required.

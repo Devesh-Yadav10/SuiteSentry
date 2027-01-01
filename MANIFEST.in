@@ -1,0 +1,3 @@
+include CONTRIBUTING.md ROADMAP.md LICENSE action.yml action_runner.py CHANGELOG.md
+recursive-include examples *.xml *.py *.md
+recursive-include docs *.md

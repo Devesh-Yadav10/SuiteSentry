@@ -1,10 +1,29 @@
 # SuiteSentry
 
+[![PyPI version](https://img.shields.io/pypi/v/suitesentry?logo=pypi)](https://pypi.org/project/suitesentry/)
+[![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-SuiteSentry-blue?logo=github)](https://github.com/marketplace/actions/suitesentry)
+[![Tests](https://github.com/Devesh-Yadav10/SuiteSentry/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Devesh-Yadav10/SuiteSentry/actions/workflows/tests.yml)
+[![PyPI monthly downloads](https://img.shields.io/pypi/dm/suitesentry?label=PyPI%20downloads%2Fmonth)](https://pypistats.org/packages/suitesentry)
+
 **Three tests yesterday. Three today. Where did the refund test go?**
 
 SuiteSentry compares two JUnit XML inventories across files and CI shards. It flags missing tests and tests that stopped running because they became skipped. Use it alongside your test runner. A failing test still counts as executed.
 
-[First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+[Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+
+## Install from PyPI
+
+Requires Python 3.10 or newer. SuiteSentry has no runtime dependencies.
+Use a virtual environment for your project, then run:
+
+```sh
+python -m pip install suitesentry
+suitesentry --help
+suitesentry-baseline --help
+```
+
+For reproducible CI installations, pin a reviewed version, for example
+`python -m pip install suitesentry==0.1.0`.
 
 ## Try it offline
 
@@ -27,7 +46,40 @@ added: 1
 mixed: 0
 ```
 
+## Use the GitHub Action
+
+The [Marketplace Action](https://github.com/marketplace/actions/suitesentry) runs
+directly from the released repository; no separate SuiteSentry installation is
+required. Set up Python 3.10+ on a Linux runner first.
+
+After checking out this repository, add the following step to a workflow job
+to try the included synthetic reports. The Action is pinned to the commit
+released as [v0.1.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.1.0):
+
+```yaml
+- name: Compare sample reports with SuiteSentry
+  id: released
+  uses: Devesh-Yadav10/SuiteSentry@2ddb0b4884730ccf0adf638dc62417150f6509ce # v0.1.0
+  with:
+    baseline: examples/before
+    current: examples/after
+    report-only: 'true'
+```
+
+The example reports one missing test and one newly skipped test, exposed via
+`steps.released.outputs.missing` and `steps.released.outputs.newly_skipped`.
+CI exercises this exact released Action example.
+
+In your own repository, replace the two sample paths with your trusted baseline
+and current JUnit XML reports. Set `report-only: 'false'` (or omit it) to fail
+the job on test loss. Invalid input fails even in report-only mode. Optionally
+provide a manifest with the expected current shard paths; see the CI guide.
+
 ## Use in CI
+
+See [tested JUnit examples](examples/reporters/README.md) for Vitest, Playwright, Gradle, Go and .NET.
+
+[Create a baseline, verify expected shards and use the GitHub Action](docs/ci.md)
 
 Save XML artifacts from a trusted complete run of your default branch. Download them into a separate directory from the current run. Gather all shards for the same platform and test selection before comparing. Start with --report-only while checking for expected differences.
 
@@ -41,11 +93,28 @@ both flags, `--compact-json` takes precedence over `--json`.
 
 Each input accepts a file or a directory searched recursively for *.xml. Use dedicated report directories. To install the console command from this checkout, run `python -m pip install .` in a virtual environment, then `suitesentry --help`.
 
+If both inputs point to the same file or directory, SuiteSentry warns on stderr. Check that you downloaded the two runs to separate locations. The warning leaves stdout (including `--json`) and the exit code unchanged.
+
+Use full option names. Earlier versions accepted `--rep` as `--report-only`, which could hide test loss in CI. Abbreviated options now exit with code 2 without printing a report.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | No loss detected, or valid comparison with --report-only |
 | 1 | Missing or newly skipped tests |
 | 2 | Invalid arguments, unreadable input, invalid XML or empty baseline |
+
+### Markdown CI summary
+
+Use `--markdown` for counts and up to five example identities per result
+category. It is mutually exclusive with `--json` and preserves the same exit
+codes, including `--report-only`.
+
+```sh
+python suitesentry.py reports/baseline reports/current --markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+Use only reports whose test names are safe to include in your workflow
+summary.
 
 ### Consume JSON in Python
 
@@ -66,7 +135,7 @@ python examples/consume_json.py examples/before examples/not-present.xml  # exit
 
 The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
 
-An empty current testsuite reports all baseline identities as missing. An empty directory is an input error. Only conventional testcase elements and direct skipped, error and failure children are interpreted. No schema validation. XML is parsed in memory. Use bounded, trusted artifacts and avoid publishing reports containing sensitive test names.
+An empty current testsuite reports all baseline identities as missing. An empty directory or a zero-byte XML report is an input error. Only conventional testcase elements and direct skipped, error and failure children are interpreted. No schema validation. XML is parsed in memory. Use bounded, trusted artifacts and avoid publishing reports containing sensitive test names.
 
 ## Development
 

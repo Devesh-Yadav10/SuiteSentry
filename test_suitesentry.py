@@ -1,12 +1,15 @@
+import html
 import io
 import json
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
 from suitesentry import main, inventory, compare
+from suitesentry_baseline import main as baseline
 
 
 class Tests(unittest.TestCase):
@@ -23,12 +26,156 @@ class Tests(unittest.TestCase):
         with redirect_stdout(self.out), redirect_stderr(self.err):
             return main(list(map(str, args)))
 
+    def test_equivalent_relative_paths_warn_without_changing_json(self):
+        alias = self.after / ".." / "before"
+        self.assertEqual(self.run_cli(self.before, alias, "--json"), 0)
+        self.assertIn("same location", self.err.getvalue())
+        baseline = inventory(self.before)
+        self.assertEqual(json.loads(self.out.getvalue()), compare(baseline, baseline))
+
+    def test_same_report_file_warns_in_report_only_mode(self):
+        self.file.write_text('<testsuite><testcase name="x"/></testsuite>')
+        self.assertEqual(self.run_cli(self.file, self.file, "--report-only"), 0)
+        self.assertIn("same location", self.err.getvalue())
+        self.assertNotIn("warning", self.out.getvalue())
+
+    def test_distinct_directories_with_identical_reports_do_not_warn(self):
+        before, after = self.folder / "before", self.folder / "after"
+        for directory in (before, after):
+            directory.mkdir()
+            (directory / "run.xml").write_text('<testsuite><testcase name="x"/></testsuite>')
+        self.assertEqual(self.run_cli(before, after), 0)
+        self.assertEqual(self.err.getvalue(), "")
+
+    def test_baseline_manifest_allows_empty_shard_and_keeps_extra_tests(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "empty.xml").write_text("<testsuite/>")
+        (reports / "one.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        (reports / "extra.xml").write_text(
+            '<testsuite><testcase name="b"><skipped/></testcase></testsuite>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_text("one.xml\nempty.xml\n")
+        args = [str(reports), str(self.file), "--manifest", str(manifest)]
+        self.assertEqual(baseline(args), 0)
+        self.assertEqual(inventory(self.file), {("", "a"): {"ran"}, ("", "b"): {"skipped"}})
+
+        self.file.write_bytes(b"existing baseline")
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(baseline(args), 2)
+        self.assertEqual(self.file.read_bytes(), b"existing baseline")
+
+    def test_baseline_manifest_rejects_incomplete_runs_before_creating_output(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "one.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        for path, message in [("absent.xml", "missing or external shard"),
+                              ("../one.xml", "invalid relative XML path"),
+                              ("bad.xml", "bad.xml")]:
+            with self.subTest(path=path), redirect_stderr(io.StringIO()) as err:
+                if path == "bad.xml":
+                    (reports / path).write_text("<testsuite>")
+                manifest.write_text("one.xml\n" + path + "\n")
+                self.assertEqual(baseline([str(reports), str(self.file), "--manifest", str(manifest)]), 2)
+                self.assertIn(message, err.getvalue())
+                self.assertFalse(self.file.exists())
+
     def test_equal_totals(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--json"), 1)
         data = json.loads(self.out.getvalue())
         self.assertEqual(data["baseline"], data["current"])
         for key, name in zip(("missing", "newly_skipped", "added"), ("refund", "coupon", "shipping")):
             self.assertEqual(data[key], [{"classname": "Cart", "name": name}])
+
+    def test_skipped_addition_is_not_a_newly_skipped_test(self):
+        before = self.folder / "baseline.xml"
+        ran = '<testcase name="stable"/>'
+        added = '<testcase name="new"><skipped/></testcase>'
+        before.write_text(f"<testsuite>{ran}</testsuite>")
+
+        self.file.write_text(f"<testsuite>{ran}{added}</testsuite>")
+        self.assertEqual(self.run_cli(before, self.file, "--json"), 0)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["added"], [{"classname": "", "name": "new"}])
+        self.assertEqual(data["newly_skipped"], [])
+
+        skipped = '<testcase name="stable"><skipped/></testcase>'
+        self.file.write_text(f"<testsuite>{skipped}{added}</testsuite>")
+        self.assertEqual(self.run_cli(before, self.file, "--json"), 1)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["added"], [{"classname": "", "name": "new"}])
+        self.assertEqual(data["newly_skipped"], [{"classname": "", "name": "stable"}])
+
+    def test_markdown_counts_and_bounded_examples(self):
+        before, after = ET.Element("testsuite"), ET.Element("testsuite")
+        for i in range(7):
+            for name in ("gone", "skip", "mix"):
+                ET.SubElement(before, "testcase", name=f"{name}-{i}")
+            ET.SubElement(after, "testcase", name=f"new-{i}")
+            ET.SubElement(ET.SubElement(after, "testcase", name=f"skip-{i}"), "skipped")
+            ET.SubElement(after, "testcase", name=f"mix-{i}")
+            ET.SubElement(ET.SubElement(after, "testcase", name=f"mix-{i}"), "skipped")
+        old, new = self.folder / "before.xml", self.folder / "after.xml"
+        ET.ElementTree(before).write(old, encoding="utf-8")
+        ET.ElementTree(after).write(new, encoding="utf-8")
+
+        self.assertEqual(self.run_cli(old, new, "--markdown"), 1)
+        result = self.out.getvalue()
+        self.assertIn("| baseline | 21 |", result)
+        self.assertIn("| current | 21 |", result)
+        for category in ("missing", "newly_skipped", "added", "mixed"):
+            self.assertIn(f"| {category} | 7 |", result)
+        decoded = html.unescape(result)
+        for name in ("gone", "skip", "mix", "new"):
+            for i in range(5):
+                self.assertIn(f"'{name}-{i}'", decoded)
+            for i in (5, 6):
+                self.assertNotIn(f"'{name}-{i}'", decoded)
+        self.assertEqual(result.count("2 more"), 4)
+        self.assertEqual(self.run_cli(old, new, "--markdown", "--report-only"), 0)
+        self.assertEqual(self.out.getvalue(), result)
+
+    def test_markdown_empty_categories_and_input_error(self):
+        self.assertEqual(self.run_cli(self.before, self.before, "--markdown"), 0)
+        result = self.out.getvalue()
+        for category in ("missing", "newly_skipped", "added", "mixed"):
+            self.assertIn(f"| {category} | 0 |", result)
+        self.assertEqual(result.count("- None"), 4)
+        self.file.write_text("<bad>")
+        self.assertEqual(self.run_cli(self.before, self.file, "--markdown", "--report-only"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn("current", self.err.getvalue())
+
+    def test_markdown_escapes_untrusted_identity(self):
+        before = ET.Element("testsuite")
+        cls = "Class|<script>\n@someone"
+        name = "[]()![link] `code` &#124;\r\n## fake heading"
+        ET.SubElement(before, "testcase", classname=cls, name=name)
+        old = self.folder / "before.xml"
+        ET.ElementTree(before).write(old, encoding="utf-8")
+        self.file.write_text("<testsuite/>")
+        self.assertEqual(self.run_cli(old, self.file, "--markdown"), 1)
+        lines = self.out.getvalue().splitlines()
+        example, = [line for line in lines if line.startswith("- ") and line != "- None"]
+        self.assertEqual(html.unescape(example), f"- {cls!r} :: {name!r}")
+        for token in ("|", "<script>", "`", "[link]", "@someone", "## fake heading"):
+            self.assertNotIn(token, example)
+
+    def test_markdown_and_json_are_mutually_exclusive(self):
+        for flags in (("--json", "--markdown"), ("--markdown", "--json")):
+            with self.subTest(flags=flags), self.assertRaises(SystemExit) as exc:
+                self.run_cli(self.before, self.after, *flags)
+            self.assertEqual(exc.exception.code, 2)
+            self.assertIn("not allowed with argument", self.err.getvalue())
+            self.assertEqual(self.out.getvalue(), "")
+
+    def test_abbreviated_report_only_is_rejected(self):
+        with self.assertRaises(SystemExit) as error:
+            self.run_cli(self.before, self.after, "--rep")
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn("--rep", self.err.getvalue())
 
     def test_report_only(self):
         self.assertEqual(self.run_cli(self.before, self.after, "--report-only"), 0)
@@ -50,15 +197,27 @@ class Tests(unittest.TestCase):
     def test_malformed_shard_prevents_partial_json_report(self):
         (self.folder / "a.xml").write_text('<testsuite><testcase classname="Cart" name="tax"/></testsuite>')
         broken = self.folder / "z.xml"
-        broken.write_text('<testsuite><testcase classname="Cart" name="refund"/>')
-        args = (self.before, self.folder, "--json", "--report-only")
-
-        self.assertEqual(self.run_cli(*args), 2)
-        self.assertEqual(self.out.getvalue(), "")
-        self.assertIn(broken.name, self.err.getvalue())
+        for body, expected, forbidden in (
+            ("", "empty XML report", "no element found"),
+            ("   \n", "no element found", "empty XML report"),
+            ('<testsuite><testcase classname="Cart" name="refund"/>', "no element found", "empty XML report"),
+        ):
+            broken.write_text(body)
+            for side, args in (
+                ("baseline", (self.folder, self.after, "--json", "--report-only")),
+                ("current", (self.before, self.folder, "--json", "--report-only")),
+            ):
+                with self.subTest(side=side, body=body):
+                    self.assertEqual(self.run_cli(*args), 2)
+                    self.assertEqual(self.out.getvalue(), "")
+                    error = self.err.getvalue()
+                    self.assertTrue(error.startswith(f"suitesentry: {side}: "))
+                    self.assertIn(broken.name, error)
+                    self.assertIn(expected, error)
+                    self.assertNotIn(forbidden, error)
 
         broken.write_text('<testsuite><testcase classname="Cart" name="refund"/></testsuite>')
-        self.assertEqual(self.run_cli(*args), 0)
+        self.assertEqual(self.run_cli(self.before, self.folder, "--json", "--report-only"), 0)
         self.assertEqual(self.err.getvalue(), "")
         report = json.loads(self.out.getvalue())
         self.assertEqual(report["current"], 2)
@@ -85,15 +244,22 @@ class Tests(unittest.TestCase):
 
     def test_errors_name_the_side(self):
         self.file.write_text("<bad>")
+        empty = self.folder / "empty.xml"
+        empty.write_text("")
         missing = self.folder / "missing.xml"
         for side, args in (("baseline", lambda path: (path, self.after)),
                            ("current", lambda path: (self.before, path))):
-            for path in (self.file, missing):
+            for path in (self.file, empty, missing):
                 with self.subTest(side=side, path=path.name):
                     self.assertEqual(self.run_cli(*args(path), "--json"), 2)
                     self.assertEqual(self.out.getvalue(), "")
-                    self.assertTrue(self.err.getvalue().startswith(f"suitesentry: {side}: "))
-                    self.assertIn(path.name, self.err.getvalue())
+                    error = self.err.getvalue()
+                    self.assertTrue(error.startswith(f"suitesentry: {side}: "))
+                    self.assertIn(path.name, error)
+                    if path == empty:
+                        self.assertIn("empty XML report", error)
+                    else:
+                        self.assertNotIn("empty XML report", error)
 
     def test_error_for_empty_baseline(self):
         self.file.write_text("<testsuite/>")
@@ -175,4 +341,11 @@ class Tests(unittest.TestCase):
         bad = self.folder / "broken.xml"
         bad.write_text("<broken", encoding="utf-8")
         self.assertEqual(self.run_cli(self.before, bad, "--compact-json"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+
+    def test_compact_json_and_markdown_are_mutually_exclusive(self):
+        with self.assertRaises(SystemExit) as exc:
+            self.run_cli(self.before, self.after, "--compact-json", "--markdown")
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("--markdown cannot be combined with --compact-json", self.err.getvalue())
         self.assertEqual(self.out.getvalue(), "")

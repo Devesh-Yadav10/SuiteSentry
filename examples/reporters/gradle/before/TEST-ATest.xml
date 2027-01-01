@@ -1,0 +1,4 @@
+<testsuite name="ATest" tests="2" skipped="0" failures="0" errors="0">
+  <testcase name="remove" classname="ATest" />
+  <testcase name="keep" classname="ATest" />
+</testsuite>

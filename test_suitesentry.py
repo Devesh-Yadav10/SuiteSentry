@@ -1,6 +1,8 @@
 import html
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -533,3 +535,20 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline([str(self.folder / "missing"), str(self.file)]), 2)
         self.assertIn("suitesentry-baseline:", other.getvalue())
         self.assertNotIn("choose a new filename", other.getvalue())
+
+    def test_consume_json_example_passes_dash_prefixed_filenames(self):
+        example = Path(__file__).resolve().parent / "examples" / "consume_json.py"
+        old = self.folder / "-old.xml"
+        new = self.folder / "-new.xml"
+        suite = '<testsuite><testcase name="a"/></testsuite>'
+        old.write_text(suite, encoding="utf-8")
+        new.write_text(suite, encoding="utf-8")
+        command = [sys.executable, str(example), "--", str(old), str(new)]
+        result = subprocess.run(command, cwd=Path(__file__).resolve().parent, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "Unique tests: 1 -> 1")
+
+        new.write_text("<testsuite/>", encoding="utf-8")
+        result = subprocess.run(command, cwd=Path(__file__).resolve().parent, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("missing: '' :: 'a'", result.stdout)

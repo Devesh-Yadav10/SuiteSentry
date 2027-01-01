@@ -13,7 +13,7 @@ def main():
     args = parser.parse_args()
     cli = Path(__file__).resolve().parents[1] / "suitesentry.py"
     result = subprocess.run(
-        [sys.executable, str(cli), args.baseline, args.current, "--json"],
+        [sys.executable, str(cli), "--json", "--", args.baseline, args.current],
         capture_output=True,
         text=True,
         check=False,

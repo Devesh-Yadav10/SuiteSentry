@@ -31,7 +31,7 @@ suitesentry-baseline --help
 ```
 
 For reproducible CI installations, pin a reviewed version, for example
-`python -m pip install suitesentry==0.1.0`.
+`python -m pip install suitesentry==0.2.0`.
 
 ## Try it offline
 
@@ -62,12 +62,12 @@ required. Set up Python 3.10+ on a Linux runner first.
 
 After checking out this repository, add the following step to a workflow job
 to try the included synthetic reports. The Action is pinned to the commit
-released as [v0.1.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.1.0):
+released as [v0.2.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.2.0):
 
 ```yaml
 - name: Compare sample reports with SuiteSentry
   id: released
-  uses: Devesh-Yadav10/SuiteSentry@2ddb0b4884730ccf0adf638dc62417150f6509ce # v0.1.0
+  uses: Devesh-Yadav10/SuiteSentry@be0954bfb521e495d1e98ef33a8707340d096315 # v0.2.0
   with:
     baseline: examples/before
     current: examples/after
@@ -147,7 +147,7 @@ An empty current testsuite reports all baseline identities as missing. An empty 
 
 ## Development
 
-Run `python -m unittest -v` from the project root. Sample reports are synthetic. The first release is a preview and real-world reporter feedback is welcome.
+Run `python -m unittest -v` from the project root. Sample reports are synthetic. Real-world reporter feedback is welcome.
 
 ## Contributors
 

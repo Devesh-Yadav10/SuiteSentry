@@ -47,6 +47,32 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.run_cli(before, after), 0)
         self.assertEqual(self.err.getvalue(), "")
 
+    def test_baseline_rejects_undiscoverable_names_before_writing(self):
+        existing = self.folder / "snapshot.txt"
+        existing.write_bytes(b"keep me")
+        missing = self.folder / "snapshot"
+        for output in (existing, missing):
+            with self.subTest(output=output), redirect_stderr(io.StringIO()) as err:
+                with patch("suitesentry_baseline.tempfile.NamedTemporaryFile") as temp:
+                    self.assertEqual(baseline([str(self.before), str(output)]), 2)
+                    temp.assert_not_called()
+                self.assertIn(".xml", err.getvalue())
+        self.assertEqual(existing.read_bytes(), b"keep me")
+        self.assertFalse(missing.exists())
+
+    def test_baseline_xml_suffix_is_discoverable_in_either_case(self):
+        for suffix in (".xml", ".XML"):
+            with self.subTest(suffix=suffix):
+                output = self.folder / ("snapshot" + suffix)
+                self.assertEqual(baseline([str(self.before), str(output)]), 0)
+                self.assertEqual(inventory(self.folder), inventory(self.before))
+                output.unlink()
+
+    def test_explicit_comparison_input_may_have_another_suffix(self):
+        source = self.folder / "input.txt"
+        source.write_text('<testsuite><testcase name="a"/></testsuite>')
+        self.assertEqual(self.run_cli(source, source), 0)
+
     def test_baseline_manifest_allows_empty_shard_and_keeps_extra_tests(self):
         reports = self.folder / "reports"
         reports.mkdir()

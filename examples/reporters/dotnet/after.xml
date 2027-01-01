@@ -1,0 +1,8 @@
+<testsuites>
+  <testsuite name="Sample.dll" tests="2" skipped="1" failures="0" errors="0" id="0" package="Sample.dll">
+    <testcase classname="Demo.Smoke" name="Keep" />
+    <testcase classname="Demo.Smoke" name="Pause">
+      <skipped />
+    </testcase>
+  </testsuite>
+</testsuites>

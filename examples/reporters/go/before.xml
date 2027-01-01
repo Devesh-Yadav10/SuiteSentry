@@ -1,0 +1,9 @@
+<testsuites tests="3">
+  <testsuite name="example.org/demo/a" tests="2" failures="0" errors="0" id="0">
+    <testcase name="TestKeep" classname="example.org/demo/a" />
+    <testcase name="TestRemove" classname="example.org/demo/a" />
+  </testsuite>
+  <testsuite name="example.org/demo/b" tests="1" failures="0" errors="0" id="1">
+    <testcase name="TestKeep" classname="example.org/demo/b" />
+  </testsuite>
+</testsuites>

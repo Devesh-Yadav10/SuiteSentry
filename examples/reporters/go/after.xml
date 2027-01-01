@@ -1,0 +1,10 @@
+<testsuites tests="2" skipped="1">
+  <testsuite name="example.org/demo/a" tests="1" failures="0" errors="0" id="0">
+    <testcase name="TestKeep" classname="example.org/demo/a" />
+  </testsuite>
+  <testsuite name="example.org/demo/b" tests="1" failures="0" errors="0" id="1" skipped="1">
+    <testcase name="TestKeep" classname="example.org/demo/b">
+      <skipped message="Skipped" />
+    </testcase>
+  </testsuite>
+</testsuites>

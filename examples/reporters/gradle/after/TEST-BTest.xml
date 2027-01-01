@@ -1,0 +1,5 @@
+<testsuite name="BTest" tests="1" skipped="1" failures="0" errors="0">
+  <testcase name="keep" classname="BTest">
+    <skipped />
+  </testcase>
+</testsuite>

@@ -1,4 +1,4 @@
-# Reviewing JUnit runs with SuiteSentry 0.3
+# Reviewing JUnit runs with SuiteSentry
 
 From a checkout, install with `python -m pip install .`. Keep the test runner's exit status separate. These reports describe execution coverage.
 
@@ -34,6 +34,8 @@ Run promotion only after an approved, complete build on the trusted branch. Pers
 
 Install the reviewed wheel in the job image first. Replace the sample paths with matching, separately downloaded run directories. Treat HTML artifacts as private. Keep comparison jobs separate from jobs running tests.
 
+For a first trial, add `--report-only` before the redirect in either job below. Compare `examples/before` and `examples/after` locally first. The dashboard should show one missing test, one newly skipped test and one addition. Remove the flag when a loss should fail the job. Invalid input still exits 2.
+
 ### GitLab
 
 ```yaml
@@ -66,11 +68,13 @@ steps:
 
 ### GitHub PR comments
 
+SuiteSentry's tests workflow compares unittest discovery on the base and proposed merge. Same-repository PRs receive a counts-only bot comment after a successful inventory job. The separate comment job checks the PR head before posting and runs without a checkout. Fork PRs and Dependabot use the read-only job summary. Keep test names private when sharing CI output.
+
 Generate a private report with `suitesentry baseline current --json --report-only > report.json`. Preview with `python examples/pr_summary.py report.json --repo OWNER/REPO --pr 123`. Add `--post` only for an authorized PR. The helper requires an authenticated GitHub CLI user with comment access and updates the user's own marked comment. Use a trusted checkout and device. Never execute fork code with write credentials. Only category counts are sent.
 
 ### VS Code development preview
 
-Install the CLI on PATH. Launch `code --extensionDevelopmentPath="$PWD/editors/vscode" .` from a trusted checkout. Run **SuiteSentry: Compare JUnit Reports** and pick the baseline and current files. Check the SuiteSentry output channel. The extension uses a local executable with argument arrays. It is not published to the Marketplace.
+Install the CLI on PATH. Launch `code --extensionDevelopmentPath="$PWD/editors/vscode" .` from a trusted checkout. Run **SuiteSentry: Compare JUnit Reports** and pick the baseline and current files. For sharded runs, use **SuiteSentry: Compare JUnit Folders** and select two directories containing only matching JUnit reports. Each directory is searched recursively. Check the SuiteSentry output channel. The extension uses a local executable with argument arrays. It is not published to the Marketplace.
 
 ## Architecture
 

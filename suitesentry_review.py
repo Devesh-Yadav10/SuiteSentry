@@ -110,9 +110,13 @@ def analyze(paths, seconds):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("runs", nargs="+", type=Path)
+    parser.add_argument("runs", nargs="+")
     parser.add_argument("--seconds", type=float, default=1.0, help="minimum absolute slowdown")
     args = parser.parse_args(argv)
+    for index, run in enumerate(args.runs, 1):
+        if run == "":
+            parser.error(f"run {index} must not be empty")
+    args.runs = [Path(run) for run in args.runs]
     if len(args.runs) < 2 or not math.isfinite(args.seconds) or args.seconds < 0:
         parser.error("provide at least two runs and a finite nonnegative slowdown threshold")
     try:

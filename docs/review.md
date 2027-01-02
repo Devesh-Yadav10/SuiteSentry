@@ -88,3 +88,6 @@ flowchart TD
 ```
 
 The browser uses its own DOM parser. Keep the shared sample at three tests per side, with one missing, one newly skipped, one added and none mixed. Run `python -m unittest -v` before changing either comparison path.
+
+An empty run argument is invalid and returns exit status 2. Use an explicit
+dot (.) to review the current directory.

@@ -90,11 +90,11 @@ again.
 ## GitHub Actions
 
 After checkout and downloading reports, run on a Linux runner with Python 3.10+.
-The example pins the reviewed commit for v0.1.0. For an unreleased local checkout
+The example pins the reviewed commit for v0.3.0. For an unreleased local checkout
 of SuiteSentry itself use `uses: ./`.
 
 ```yaml
-- uses: Devesh-Yadav10/SuiteSentry@2ddb0b4884730ccf0adf638dc62417150f6509ce # v0.1.0
+- uses: Devesh-Yadav10/SuiteSentry@37f726de8e7eecd5201a9c8cae616fc37dbf90b6 # v0.3.0
   with:
     baseline: ci/baseline.xml
     current: target/surefire-reports
@@ -106,12 +106,11 @@ The manifest is optional. The action appends counts to the job summary and
 exports `missing` and `newly_skipped` step outputs. It never puts test names in
 the summary. Omit report-only to fail on loss. Invalid input always fails.
 
-The local checkout (`uses: ./`) adds four numeric outputs to those in the
-pinned release. `baseline` and `current` count unique tests in each run.
+The pinned Action exposes four more counts. `baseline` and `current` count unique tests in each run.
 `added` counts tests found only in the current run. `mixed` counts tests
 both executed and skipped in the current run, including across shards.
 
-The local action also reports a status in the job summary. With no missing
+The Action also reports a status in the job summary. With no missing
 or newly skipped tests, the status is `clean`, even if tests were added.
 Otherwise it reports `losses detected` and exits 1, or
 `losses detected in report-only mode` and exits 0 with `report-only: 'true'`.
@@ -147,7 +146,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - run: python -m pip install suitesentry==0.1.0
+      - run: python -m pip install suitesentry==0.3.0
       - name: Snapshot complete reports
         run: |
           set -euo pipefail
@@ -188,7 +187,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - run: python -m pip install suitesentry==0.1.0
+      - run: python -m pip install suitesentry==0.3.0
       - name: Compare with the trusted base commit
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,35 @@
+name: Compare JUnit execution and clean passes
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Fetch the pinned CodeTrials reader
+        run: |
+          git init -q "$RUNNER_TEMP/codetrials"
+          git -C "$RUNNER_TEMP/codetrials" fetch --no-tags --depth=1 \
+            https://github.com/AryanSaini26/CodeTrials.git 3459b28836b3217a54083ce66d8d1758a8c92f02
+      - name: Verify additions, removals and an executed failure
+        shell: bash
+        run: |
+          python examples/codetrials/compare.py "$RUNNER_TEMP/codetrials" | tee "$RUNNER_TEMP/counts.tsv"
+          {
+            echo '### JUnit comparison using synthetic reports'
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/counts.tsv"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

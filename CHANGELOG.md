@@ -1,6 +1,8 @@
 # Release notes
 
-## 0.4.0 — release candidate
+## 0.4.0
+
+- Reject empty run paths in the review command. Explain how to fix empty report folders and non-JUnit XML in a shard directory.
 
 - Use `--identity suite-fallback` to distinguish classless tests by suite path. Existing reports still match by class and name by default.
 - Get a case-sensitive spelling suggestion for a uniquely matching missing shard and a clearer error when a snapshot parent directory is missing.

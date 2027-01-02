@@ -564,3 +564,43 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline([str(self.folder / "missing"), str(self.file)]), 2)
         self.assertIn("suitesentry-baseline:", other.getvalue())
         self.assertNotIn("choose a new filename", other.getvalue())
+
+    def test_repeated_missing_shards_keep_first_seen_order_without_false_overflow(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "present.xml").write_text(
+            '<testsuite name="S"><testcase classname="C" name="a"/></testsuite>',
+            encoding="utf-8",
+        )
+        manifest = self.folder / "expected.txt"
+        expected = "present.xml\nalpha.xml\nbeta.xml\nalpha.xml\ngamma.xml\n" * 3
+        manifest.write_text(expected, encoding="utf-8")
+
+        self.assertEqual(self.run_cli(self.before, reports, "--manifest", manifest), 2)
+        message = self.err.getvalue()
+        self.assertIn("missing or external shards:", message)
+        self.assertEqual(message.count("alpha.xml"), 1)
+        self.assertEqual(message.count("beta.xml"), 1)
+        self.assertEqual(message.count("gamma.xml"), 1)
+        self.assertNotIn("present.xml", message)
+        self.assertLess(message.index("alpha.xml"), message.index("beta.xml"))
+        self.assertLess(message.index("beta.xml"), message.index("gamma.xml"))
+        self.assertNotIn("more)", message)
+
+    def test_repeated_valid_shard_in_manifest_compares_successfully(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "present.xml").write_text(
+            '<testsuite name="S"><testcase classname="C" name="a"/></testsuite>',
+            encoding="utf-8",
+        )
+        manifest = self.folder / "expected.txt"
+        manifest.write_text("present.xml\npresent.xml\npresent.xml\n", encoding="utf-8")
+
+        self.assertEqual(
+            self.run_cli(self.before, reports, "--manifest", manifest, "--json", "--report-only"),
+            0,
+        )
+        result = json.loads(self.out.getvalue())
+        self.assertIn("baseline", result)
+        self.assertIn("current", result)

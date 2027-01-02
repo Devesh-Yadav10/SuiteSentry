@@ -842,6 +842,43 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["added"], [])
         self.assertEqual(result["mixed"], [{"classname": "A&B", "name": 'say "hi"'}])
 
+    def test_baseline_missing_output_directory_can_be_created_and_retried(self):
+        self.file.write_text('<testsuite><testcase name="refund"/></testsuite>')
+        saved = self.folder / "saved" / "run.xml"
+        args = [str(self.file), str(saved)]
+
+        with redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(baseline(args), 2)
+        self.assertEqual(
+            error.getvalue(),
+            f"suitesentry-baseline: output directory does not exist: {saved.parent}; create it first\n",
+        )
+        self.assertFalse(saved.parent.exists())
+
+        saved.parent.mkdir()
+        self.assertEqual(baseline(args), 0)
+        self.assertEqual(inventory(saved), inventory(self.file))
+
+    def test_baseline_rejects_nested_output_but_allows_sibling_with_same_prefix(self):
+        reports = self.folder / "reports"
+        nested = reports / "nested" / "snapshot.xml"
+        sibling = self.folder / "reports-backup" / "snapshot.xml"
+        nested.parent.mkdir(parents=True)
+        sibling.parent.mkdir()
+        source = reports / "run.xml"
+        source.write_text('<testsuite><testcase name="refund"/></testsuite>')
+        original = source.read_bytes()
+        before = sorted(reports.rglob("*"))
+
+        with redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(baseline([str(reports), str(nested)]), 2)
+        self.assertIn("outside the report directory", error.getvalue())
+        self.assertEqual(sorted(reports.rglob("*")), before)
+        self.assertEqual(source.read_bytes(), original)
+
+        self.assertEqual(baseline([str(reports), str(sibling)]), 0)
+        self.assertEqual(inventory(sibling), inventory(reports))
+
     def test_existing_baseline_destination_reports_path_without_temp_filename(self):
         saved = self.folder / "saved.xml"
         sentinel = b"keep this baseline"

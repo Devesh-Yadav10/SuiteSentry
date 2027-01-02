@@ -57,7 +57,8 @@ def reports(path):
             if item.suffix.lower() == ".xml" and item.is_file())
 
 
-def inventory(path, *, manifest=None):
+def inventory(path, *, manifest=None, duplicate_reports=None):
+    """Merge identities across reports; optionally collect within-file duplicate counts."""
     path = Path(path)
     if manifest is not None:
         files = check_shards(path, Path(manifest))
@@ -68,7 +69,8 @@ def inventory(path, *, manifest=None):
     if not files:
         raise ValueError(f"{path}: no XML reports")
     tests = defaultdict(set)
-    for file in files:
+    for report_index, file in enumerate(files, 1):
+        seen = set()
         try:
             with file.open("rb") as stream:
                 try:
@@ -89,9 +91,15 @@ def inventory(path, *, manifest=None):
                 if not name.strip():
                     raise ValueError(f"unnamed testcase #{position}")
                 key = case.get("classname", ""), name
+                if duplicate_reports is not None:
+                    seen.add(key)
                 marks = {tag(child) for child in case}
                 skipped = "skipped" in marks and not marks.intersection({"failure", "error"})
                 tests[key].add("skipped" if skipped else "ran")
+            if duplicate_reports is not None and position > len(seen):
+                duplicate_reports.append({"report_index": report_index,
+                                          "file": file.name,
+                                          "count": position - len(seen)})
         except LookupError as exc:
             raise ValueError(f"{file}: Unsupported XML encoding; export as UTF-8") from exc
         except (ET.ParseError, ValueError) as exc:
@@ -160,15 +168,20 @@ def main(argv=None):
     if args.markdown and args.compact_json:
         parser.error("--markdown cannot be combined with --compact-json")
     runs = []
+    duplicate_reports = {"baseline": [], "current": []}
+    collect_duplicates = args.json or args.compact_json
     for side, path in (("baseline", args.baseline), ("current", args.current)):
         try:
-            runs.append(inventory(path, manifest=args.manifest if side == "current" else None))
+            runs.append(inventory(path, manifest=args.manifest if side == "current" else None,
+                                  duplicate_reports=duplicate_reports[side] if collect_duplicates else None))
             if not runs[0]:
                 raise ValueError(f"{path}: contains no test cases")
         except (ValueError, OSError) as exc:
             print(f"suitesentry: {side}: {exc}", file=sys.stderr)
             return 2
     result = compare(*runs)
+    if any(duplicate_reports.values()):
+        result["duplicate_reports"] = duplicate_reports
     # A failed identity check should not invalidate reports we already read.
     try:
         same_input = args.baseline.samefile(args.current)

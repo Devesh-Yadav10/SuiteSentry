@@ -1,5 +1,8 @@
 import io
 import os
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -146,6 +149,31 @@ class Integration(unittest.TestCase):
                     f"baseline={total}", "current=2", "missing=0",
                     f"newly_skipped={skipped}", f"added={added}", "mixed=1",
                 ])
+
+    def test_action_declared_outputs_match_adapter(self):
+        repo = Path(__file__).resolve().parent
+        lines = (repo / "action.yml").read_text(encoding="utf-8").splitlines()
+        # Only the descriptor's existing two-space, top-level outputs mapping.
+        declared = []
+        for line in lines[lines.index("outputs:") + 1:]:
+            if line.strip() and not line[0].isspace() and not line.startswith("#"):
+                break
+            match = re.fullmatch(r"  ([A-Za-z_][A-Za-z0-9_-]*):", line)
+            if match:
+                declared.append(match.group(1))
+
+        self.snapshot.write_text('<testsuite><testcase name="sample"/></testsuite>')
+        outputs = self.root / "contract-outputs"
+        summary = self.root / "contract-summary"
+        env = dict(os.environ, SS_BASELINE=str(self.snapshot), SS_CURRENT=str(self.current),
+                   SS_REPORT_ONLY="true", SS_MANIFEST="", GITHUB_OUTPUT=str(outputs),
+                   GITHUB_STEP_SUMMARY=str(summary))
+        result = subprocess.run([sys.executable, "-I", str(repo / "action_runner.py")],
+                                env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        emitted = [line.split("=", 1)[0]
+                   for line in outputs.read_text(encoding="utf-8").splitlines()]
+        self.assertCountEqual(declared, emitted)
 
     def test_action_missing_tests_and_invalid_input(self):
         summary = self.root / "summary"

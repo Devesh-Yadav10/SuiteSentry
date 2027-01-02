@@ -118,6 +118,28 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(main([folder, "examples/after"]), 0)
             self.assertEqual(len(list(Path(folder).glob("*.xml"))), 2)
 
+    def test_truncated_json_reports_line_and_column_without_posting(self):
+        from unittest.mock import patch
+        from examples import pr_summary
+        marker = "PRIVATE_SENTINEL_182"
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "broken.json"
+            report.write_text('{"missing": "' + marker, encoding="utf-8")
+            for options in ((), ("--post",)):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with patch.object(pr_summary, "gh", side_effect=AssertionError("gh must not be called")), \
+                     patch("sys.argv", ["pr_summary.py", str(report), "--repo", "demo/project", "--pr", "1", *options]):
+                    with self.assertRaises(SystemExit) as error, redirect_stdout(stdout), redirect_stderr(stderr):
+                        pr_summary.main()
+                self.assertEqual(error.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                text = stderr.getvalue()
+                self.assertIn("broken.json", text)
+                self.assertIn("line 1", text)
+                self.assertIn("column 13", text)
+                self.assertNotIn("Traceback", text)
+                self.assertNotIn(marker, text)
+
     def test_comment_is_counts_only(self):
         from examples.pr_summary import summary
         report = suitesentry.compare({("Private", "customer"): {"ran"}}, {})

@@ -30,7 +30,11 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo) or args.pr <= 0:
         parser.error("expected owner/repo and a positive PR number")
-    body = summary(json.loads(args.report.read_text(encoding="utf-8")))
+    try:
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        parser.error(f"{args.report}: malformed JSON at line {exc.lineno}, column {exc.colno}")
+    body = summary(report)
     if not args.post:
         print(body)
         return

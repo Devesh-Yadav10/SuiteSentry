@@ -18,9 +18,22 @@ class BrowserTests(unittest.TestCase):
 (async () => {
   const counts = () => Array.from(document.querySelectorAll('strong'), e=>e.textContent).join();
   if(counts() !== '1,1,1,0') throw Error('sample mismatch');
+  // Chrome's virtual clock can expire before native file reads complete.
+  // Supply the synthetic bytes in a microtask, keeping FileList, decoding,
+  // parsing, comparison, rendering and invalid-input handling in the browser.
+  const buffers = new Map();
+  const nativeRead = File.prototype.arrayBuffer;
+  File.prototype.arrayBuffer = function() {
+    if (!buffers.has(this.name)) return nativeRead.call(this);
+    return Promise.resolve(buffers.get(this.name));
+  };
   function choose(id, data) {
     const transfer = new DataTransfer();
-    for(const xml of data) transfer.items.add(new File([xml], 'report.xml'));
+    for(const xml of data) {
+      const name = 'report-' + buffers.size + '.xml';
+      buffers.set(name, new TextEncoder().encode(xml).buffer);
+      transfer.items.add(new File([xml], name));
+    }
     get(id).files = transfer.files;
   }
   const xml = mark => '<testsuite><testcase name="&lt;img&gt;">'+mark+'</testcase></testsuite>';
@@ -41,4 +54,5 @@ class BrowserTests(unittest.TestCase):
                                      "--user-data-dir=" + str(Path(folder) / "profile"),
                                      "--virtual-time-budget=5000", "--dump-dom", path.as_uri()],
                                     capture_output=True, timeout=30, check=True)
-            self.assertIn(b'data-verified="yes"', result.stdout)
+            self.assertTrue(b'data-verified="yes"' in result.stdout,
+                            "Browser did not complete the sample, mixed and invalid input checks")

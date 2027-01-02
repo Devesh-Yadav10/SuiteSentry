@@ -107,6 +107,31 @@ class ReviewTests(unittest.TestCase):
                 ],
             )
 
+    def test_skipped_runs_are_excluded_from_flaky_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for index, marker in enumerate(("", "<skipped/>", "<failure/>", "")):
+                path = Path(folder) / f"{index}.xml"
+                path.write_text(
+                    '<testsuite><testcase classname="HistoryTests" '
+                    f'name="intermittent">{marker}</testcase></testsuite>',
+                    encoding="utf-8",
+                )
+                paths.append(path)
+
+            report = review.analyze(paths, 1)
+            self.assertEqual(
+                report["flaky_candidates"],
+                [
+                    {
+                        "classname": "HistoryTests",
+                        "name": "intermittent",
+                        "outcomes": ["passed", "failed", "passed"],
+                    }
+                ],
+            )
+            self.assertEqual(review.analyze(paths[:3], 1)["flaky_candidates"], [])
+
 class AdapterTests(unittest.TestCase):
     def test_promotion_is_explicit(self):
         from examples.trusted_baseline import main

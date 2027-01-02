@@ -70,6 +70,43 @@ class ReviewTests(unittest.TestCase):
                 review.main(argv)
             self.assertEqual(error.exception.code, 2)
 
+    def test_invalid_junit_timings_do_not_hide_executed_tests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            baseline = Path(folder) / "baseline.xml"
+            current = Path(folder) / "current.xml"
+            names = ("invalid_inf", "invalid_text", "invalid_negative", "control")
+
+            def write_report(path, durations):
+                cases = "".join(
+                    f'<testcase classname="TimingTests" name="{name}" time="{duration}" />'
+                    for name, duration in zip(names, durations)
+                )
+                path.write_text(f"<testsuite>{cases}</testsuite>", encoding="utf-8")
+
+            write_report(baseline, ("1", "1", "1", "1"))
+            write_report(current, ("inf", "oops", "-1", "4"))
+
+            report = review.analyze([baseline, current], 1)
+
+            self.assertEqual(
+                report["runs"],
+                [
+                    {"unique": 4, "failed": 0, "skipped_only": 0},
+                    {"unique": 4, "failed": 0, "skipped_only": 0},
+                ],
+            )
+            self.assertEqual(
+                report["slowdowns"],
+                [
+                    {
+                        "classname": "TimingTests",
+                        "name": "control",
+                        "before": 1.0,
+                        "after": 4.0,
+                    }
+                ],
+            )
+
 class AdapterTests(unittest.TestCase):
     def test_promotion_is_explicit(self):
         from examples.trusted_baseline import main

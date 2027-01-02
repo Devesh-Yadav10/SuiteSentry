@@ -1,11 +1,30 @@
 {
   "name": "suitesentry-local",
   "displayName": "SuiteSentry Local",
-  "description": "Compare two JUnit XML files with your installed SuiteSentry CLI.",
-  "version": "0.1.0",
-  "engines": {"vscode": "^1.85.0"},
-  "categories": ["Testing"],
+  "description": "Compare two JUnit XML files or report folders using the local SuiteSentry CLI.",
+  "version": "0.2.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Testing"
+  ],
   "main": "./extension.js",
-  "capabilities": {"untrustedWorkspaces": {"supported": false}},
-  "contributes": {"commands": [{"command": "suitesentry.compare", "title": "SuiteSentry: Compare JUnit Reports"}]}
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "suitesentry.compare",
+        "title": "SuiteSentry: Compare JUnit Reports"
+      },
+      {
+        "command": "suitesentry.compareFolders",
+        "title": "SuiteSentry: Compare JUnit Folders"
+      }
+    ]
+  }
 }

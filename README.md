@@ -21,6 +21,8 @@ SuiteSentry compares two JUnit XML inventories across files and CI shards. It fl
 
 [Reproduce a pytest experiment](docs/pytest-pilot.md) where all 11 selected tests passed but one deliberately deselected regression test was missing.
 
+[See how ranking-eval-audit models a missing regression test](docs/quality.md#case-study-a-ranking-regression-hidden-by-equal-totals) and [reproduce the 100,000-test comparison](docs/quality.md#comparing-100000-tests-per-report).
+
 [Try the tox and Hatch recipes](docs/equal-totals.md) to detect swapped or newly skipped tests when totals stay equal.
 
 ## Make your first contribution

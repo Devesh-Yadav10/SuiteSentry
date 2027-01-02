@@ -47,6 +47,11 @@ from your build matrix before downloading artifacts. Extra XML files are also
 compared. A present empty testsuite is valid. Missing files, malformed XML,
 absolute paths and parent traversal are input errors.
 
+Both commands name the manifest path if the manifest itself is missing,
+and report an empty manifest separately. With `--manifest`, supply a report
+directory as the comparison current input or the snapshot source. Invalid
+inputs exit 2 without producing comparison JSON or a new snapshot.
+
 Both commands list up to ten distinct missing or external paths in manifest
 order on stderr, shortening long names and counting any additional paths.
 For example, if only `mac.xml` arrives for a three-platform run, the same

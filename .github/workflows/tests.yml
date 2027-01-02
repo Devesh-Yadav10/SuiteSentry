@@ -83,3 +83,55 @@ jobs:
           echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
           python benchmark_output.py >> "$GITHUB_STEP_SUMMARY"
           echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+
+  inventory:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: proposed
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Run the same unittest discovery on the base and proposed merge
+        run: |
+          for revision in base proposed; do
+            (
+              cd "$revision"
+              python - "$RUNNER_TEMP/$revision.xml" <<'PY'
+          import sys
+          import unittest
+          import xml.etree.ElementTree as ET
+
+          class Inventory(unittest.TextTestResult):
+              def startTest(self, test):
+                  super().startTest(test)
+                  cls, _, name = test.id().rpartition(".")
+                  self.active = test
+                  self.case = ET.SubElement(root, "testcase", classname=cls, name=name)
+
+              def addSkip(self, test, reason):
+                  super().addSkip(test, reason)
+                  if test is getattr(self, "active", None):
+                      ET.SubElement(self.case, "skipped")
+
+          root = ET.Element("testsuite")
+          tests = unittest.defaultTestLoader.discover(".")
+          result = unittest.TextTestRunner(resultclass=Inventory).run(tests)
+          if not result.wasSuccessful():
+              sys.exit(1)
+          ET.ElementTree(root).write(sys.argv[1], encoding="utf-8")
+          PY
+            )
+          done
+      - name: Report changes to SuiteSentry's own tests
+        run: |
+          python proposed/suitesentry.py "$RUNNER_TEMP/base.xml" "$RUNNER_TEMP/proposed.xml" \
+            --report-only --markdown >> "$GITHUB_STEP_SUMMARY"

@@ -84,7 +84,7 @@ def _cases(root, identity):
         stack.extend((child, path) for child in reversed(node))
 
 
-def inventory(path, *, manifest=None, duplicate_reports=None, identity="default"):
+def inventory(path, *, manifest=None, duplicate_reports=None, identity="default", observe=None):
     """Merge identities across reports; optionally collect within-file duplicate counts."""
     path = Path(path)
     if manifest is not None:
@@ -121,6 +121,9 @@ def inventory(path, *, manifest=None, duplicate_reports=None, identity="default"
                     seen.add(key)
                 marks = {tag(child) for child in case}
                 skipped = "skipped" in marks and not marks.intersection({"failure", "error"})
+                if observe is not None:
+                    outcome = "failed" if marks & {"failure", "error"} else "skipped" if skipped else "passed"
+                    observe(key, outcome, case.get("time"))
                 tests[key].add("skipped" if skipped else "ran")
             if duplicate_reports is not None and position > len(seen):
                 duplicate_reports.append({"report_index": report_index,
@@ -199,11 +202,19 @@ def main(argv=None):
     parser.add_argument("--manifest", type=Path, help="expected current XML paths, one per line")
     add_identity_option(parser)
     output = parser.add_mutually_exclusive_group()
+    output.add_argument("--html", action="store_true", help="write an offline HTML dashboard")
+    output.add_argument("--sarif", action="store_true", help="write SARIF 2.1.0 findings")
+    parser.add_argument("--max-missing", type=int, default=0, help="allowed missing tests")
+    parser.add_argument("--max-skipped", type=int, default=0, help="allowed newly skipped tests")
     output.add_argument("--json", action="store_true")
     output.add_argument("--markdown", action="store_true", help="render a bounded Markdown summary")
     parser.add_argument("--compact-json", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
+    if min(args.max_missing, args.max_skipped) < 0:
+        parser.error("loss limits must be nonnegative")
+    if args.compact_json and (args.html or args.sarif):
+        parser.error("--compact-json requires JSON output")
     if args.markdown and args.compact_json:
         parser.error("--markdown cannot be combined with --compact-json")
     runs = []
@@ -230,7 +241,10 @@ def main(argv=None):
     if same_input:
         print("suitesentry: warning: baseline and current point to the same location. "
               "Check the artifact paths for both runs.", file=sys.stderr)
-    if args.json or args.compact_json:
+    if args.html or args.sarif:
+        from suitesentry_review import dashboard, sarif
+        print(dashboard(result) if args.html else json.dumps(sarif(result)))
+    elif args.json or args.compact_json:
         if args.compact_json:
             print(json.dumps(result, separators=(",", ":")))
         else:
@@ -243,7 +257,9 @@ def main(argv=None):
             print(f"{category}: {len(result[category])}")
             for item in result[category]:
                 print("  " + display_identity(item, ascii))
-    return int(not args.report_only and bool(result["missing"] or result["newly_skipped"]))
+    over_limit = (len(result["missing"]) > args.max_missing or
+                  len(result["newly_skipped"]) > args.max_skipped)
+    return int(not args.report_only and over_limit)
 
 
 if __name__ == "__main__":

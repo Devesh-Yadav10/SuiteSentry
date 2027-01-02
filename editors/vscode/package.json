@@ -1,0 +1,11 @@
+{
+  "name": "suitesentry-local",
+  "displayName": "SuiteSentry Local",
+  "description": "Compare two JUnit XML files with your installed SuiteSentry CLI.",
+  "version": "0.1.0",
+  "engines": {"vscode": "^1.85.0"},
+  "categories": ["Testing"],
+  "main": "./extension.js",
+  "capabilities": {"untrustedWorkspaces": {"supported": false}},
+  "contributes": {"commands": [{"command": "suitesentry.compare", "title": "SuiteSentry: Compare JUnit Reports"}]}
+}

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SuiteSentry · Report playground</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#162641;font:16px/1.6 system-ui}
+main,header{max-width:1040px;margin:auto;padding:20px 5%}header{display:flex;justify-content:space-between;align-items:center}
+a{color:#2147ad}b{letter-spacing:-.04em;font-size:20px}b:before{content:'✓';background:#234dc5;color:white;padding:3px 8px;border-radius:9px;margin-right:8px}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.13;letter-spacing:-.05em;margin:18px 0 12px}
+p,small{color:#50607b}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label,article,details{padding:20px;background:white;border:1px solid #d6deeb;border-radius:14px;overflow-wrap:anywhere}
+input{display:block;margin-top:12px;width:100%}button,input::file-selector-button{padding:11px 16px;border:0;border-radius:8px;background:#e8efff;color:#2043a7;font-weight:650;cursor:pointer}
+button{margin:16px 8px 12px 0}#compare{background:#234dc5;color:white}
+strong{font-size:32px;display:block}article{border-top:4px solid var(--color);padding:14px}
+#cards{grid-template-columns:repeat(4,1fr)}details{margin:12px 0}summary{cursor:pointer;font-weight:650}
+li{font-family:monospace;white-space:pre-wrap}#error{color:#a5233c}hr{border:0;border-top:1px solid #d6deeb}
+@media(max-width:600px){section{grid-template-columns:1fr}#cards{grid-template-columns:1fr 1fr}}
+</style>
+<header><b>SuiteSentry</b><a href="index.html">Back to guide</a></header>
+<main>
+<h1>Which tests stopped running?</h1>
+<p>Compare two JUnit runs in your browser. Files stay on this device. Choose one or more UTF-8 XML shards per run, up to 10 MiB per side.</p>
+<section><label>01 &nbsp; Baseline<input type="file" id="before" multiple accept=".xml"></label>
+<label>02 &nbsp; Current<input type="file" id="after" multiple accept=".xml"></label></section>
+<button id="compare">Compare runs →</button><button id="sample">Load sample</button>
+<p role="alert" id="error"></p><hr>
+<div aria-live="polite" id="result"></div>
+<small>Failure and error markers count as execution. Missing and newly skipped tests fail the default CLI check. For larger runs and shard manifests, use the CLI.</small>
+</main>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const result=get('result');
+function node(tag,text,parent){
+  const element=document.createElement(tag);
+  element.textContent=text;
+  parent.append(element);
+  return element;
+}
+function inventory(texts){
+  const map=new Map();
+  for(const text of texts){
+    if(/<!DOCTYPE/i.test(text)) throw Error('DOCTYPE declarations are unsupported.');
+    const doc=new DOMParser().parseFromString(text,'application/xml');
+    if(doc.querySelector('parsererror') || !['testsuite','testsuites'].includes(doc.documentElement.localName))
+      throw Error('Select valid JUnit XML with a testsuite or testsuites root.');
+    for(const test of doc.getElementsByTagNameNS('*','testcase')){
+      const name=test.getAttribute('name');
+      if(!name?.trim()) throw Error('Every testcase needs a name.');
+      const id=JSON.stringify([test.getAttribute('classname')??'',name]);
+      const tags=new Set(Array.from(test.children,c=>c.localName));
+      const skipped=tags.has('skipped')&&!tags.has('failure')&&!tags.has('error');
+      map.set(id,(map.get(id)||0)|(skipped?2:1));
+    }
+  }
+  return map;
+}
+function render(a,b,label){
+  if(!a.size) throw Error('Baseline contains no test cases.');
+  result.replaceChildren();
+  node('h2',label+' · '+a.size+' → '+b.size+' unique tests',result);
+  const cards=node('section','',result);
+  cards.id='cards';
+  const groups=[
+    ['Missing',[...a.keys()].filter(k=>!b.has(k)),'#cd3b56'],
+    ['Newly skipped',[...a.keys()].filter(k=>(a.get(k)&1)&&b.get(k)===2),'#dc8e19'],
+    ['Added',[...b.keys()].filter(k=>!a.has(k)),'#139477'],
+    ['Mixed',[...b.keys()].filter(k=>b.get(k)===3),'#5573d6']
+  ];
+  for(const [title,ids,color] of groups){
+    const box=node('article',title,cards);
+    box.style.setProperty('--color',color);
+    node('strong',ids.length,box);
+    if(!ids.length) continue;
+    const panel=node('details','',result);
+    panel.open=true;
+    node('summary',title+' ('+ids.length+')',panel);
+    const list=node('ul','',panel);
+    for(const id of ids.sort().slice(0,100)){
+      const [cls,name]=JSON.parse(id);
+      node('li',(cls||'(no class)')+' :: '+name,list);
+    }
+    if(ids.length>100) node('small','Showing the first 100. Use the CLI for the full list.',panel);
+  }
+}
+async function read(id){
+  const files=Array.from(get(id).files);
+  if(!files.length) throw Error('Choose files for both runs.');
+  if(files.reduce((n,f)=>n+f.size,0)>10485760) throw Error('This run exceeds 10 MiB. Use the CLI.');
+  const texts=[];
+  for(const file of files) texts.push(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
+  return inventory(texts);
+}
+let revision=0;
+function clear(){revision++;result.replaceChildren();get('error').textContent='';}
+for(const id of ['before','after']) get(id).onchange=clear;
+get('compare').onclick=async()=>{
+  clear();
+  const turn=revision;
+  try{
+    const a=await read('before'), b=await read('after');
+    if(turn===revision) render(a,b,'Your files');
+  }catch(error){if(turn===revision)get('error').textContent=error.message;}
+};
+get('sample').onclick=()=>{
+  clear();
+  for(const id of ['before','after']) get(id).value='';
+  const demo=(name,state)=>inventory(['<testsuite><testcase classname="Cart" name="tax"/><testcase classname="Cart" name="'+name+'"/><testcase classname="Cart" name="coupon">'+state+'</testcase></testsuite>']);
+  render(demo('refund',''),demo('shipping','<skipped/>'),'Sample');
+};
+get('sample').click();
+</script>
+</html>

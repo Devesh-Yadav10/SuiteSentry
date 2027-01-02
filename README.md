@@ -1,5 +1,7 @@
 # SuiteSentry
 
+[Compare local XML files](https://devesh-yadav10.github.io/SuiteSentry/playground.html) · [Review tools and CI recipes](docs/review.md) · [Million-test benchmark](docs/quality.md#one-million-tests-through-the-cli)
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo.png">
   <img src="docs/demo.gif" width="100%" alt="SuiteSentry reports three tests in each run. Cart refund is missing, coupon is newly skipped and shipping was added.">
@@ -18,6 +20,8 @@
 SuiteSentry compares two JUnit XML inventories across files and CI shards. It flags missing tests and tests that stopped running because they became skipped. Use it alongside your test runner. A failing test still counts as executed.
 
 [Search the guide](https://devesh-yadav10.github.io/SuiteSentry/#guide) · [Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [Wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+
+**Trying this in another project?** [Run a local pilot](docs/pilot.md) with existing JUnit reports. No CI edits or repository permissions needed.
 
 ## What the comparison catches
 
@@ -48,10 +52,11 @@ Use a virtual environment for your project, then run:
 python -m pip install suitesentry
 suitesentry --help
 suitesentry-baseline --help
+suitesentry-review --help
 ```
 
 For reproducible CI installations, pin a reviewed version, for example
-`python -m pip install suitesentry==0.2.0`.
+`python -m pip install suitesentry==0.3.0`.
 
 ## Try it offline
 
@@ -82,12 +87,12 @@ required. Set up Python 3.10+ on a Linux runner first.
 
 After checking out this repository, add the following step to a workflow job
 to try the included synthetic reports. The Action is pinned to the commit
-released as [v0.2.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.2.0):
+released as [v0.3.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.3.0):
 
 ```yaml
 - name: Compare sample reports with SuiteSentry
   id: released
-  uses: Devesh-Yadav10/SuiteSentry@be0954bfb521e495d1e98ef33a8707340d096315 # v0.2.0
+  uses: Devesh-Yadav10/SuiteSentry@37f726de8e7eecd5201a9c8cae616fc37dbf90b6 # v0.3.0
   with:
     baseline: examples/before
     current: examples/after
@@ -96,7 +101,7 @@ released as [v0.2.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/
 
 The example reports one missing test and one newly skipped test, exposed via
 `steps.released.outputs.missing` and `steps.released.outputs.newly_skipped`.
-CI exercises this exact released Action example.
+The [release checks](https://github.com/Devesh-Yadav10/SuiteSentry/actions/runs/53262742785) exercised the sample reports on Linux.
 
 In your own repository, replace the two sample paths with your trusted baseline
 and current JUnit XML reports. Set `report-only: 'false'` (or omit it) to fail
@@ -248,6 +253,7 @@ Thanks to everyone who has helped SuiteSentry catch missing tests, explain CI fa
 <a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Amanne1086"><img src="https://github.com/manne1086.png?size=96" width="44" height="44" alt="manne1086" title="manne1086"></a>
 <a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3AMurtuza-Chawala"><img src="https://github.com/Murtuza-Chawala.png?size=96" width="44" height="44" alt="Murtuza-Chawala" title="Murtuza-Chawala"></a>
 <a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Aneilangelomartinez"><img src="https://github.com/neilangelomartinez.png?size=96" width="44" height="44" alt="neilangelomartinez" title="neilangelomartinez"></a>
+<a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Aomkhade75"><img src="https://github.com/omkhade75.png?size=96" width="44" height="44" alt="omkhade75" title="omkhade75"></a>
 <a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3ARafalW3bCraft"><img src="https://github.com/RafalW3bCraft.png?size=96" width="44" height="44" alt="RafalW3bCraft" title="RafalW3bCraft"></a>
 <a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3Asahinlokman"><img src="https://github.com/sahinlokman.png?size=96" width="44" height="44" alt="sahinlokman" title="sahinlokman"></a>
 <a href="https://github.com/Devesh-Yadav10/SuiteSentry/pulls?q=is%3Apr+is%3Amerged+author%3ASaksham576"><img src="https://github.com/Saksham576.png?size=96" width="44" height="44" alt="Saksham576" title="Saksham576"></a>

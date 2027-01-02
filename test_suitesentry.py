@@ -577,3 +577,27 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline([str(self.folder / "missing"), str(self.file)]), 2)
         self.assertIn("suitesentry-baseline:", other.getvalue())
         self.assertNotIn("choose a new filename", other.getvalue())
+
+    def test_baseline_cleans_staged_snapshot_when_link_publish_fails(self):
+        import suitesentry_baseline
+
+        output_dir = self.folder / "publish"
+        output_dir.mkdir()
+        unrelated = output_dir / "keep.txt"
+        unrelated.write_text("unrelated", encoding="utf-8")
+        target = output_dir / "baseline.xml"
+        before = sorted(p.name for p in output_dir.iterdir())
+
+        with patch.object(
+            suitesentry_baseline.os,
+            "link",
+            side_effect=PermissionError("synthetic publish denial"),
+        ) as link:
+            with redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(baseline([str(self.before), str(target)]), 2)
+
+        link.assert_called_once()
+        self.assertIn("synthetic publish denial", error.getvalue())
+        self.assertEqual(sorted(p.name for p in output_dir.iterdir()), before)
+        self.assertFalse(target.exists())
+        self.assertEqual(unrelated.read_text(encoding="utf-8"), "unrelated")

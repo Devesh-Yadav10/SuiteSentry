@@ -19,11 +19,17 @@ SuiteSentry compares two JUnit XML inventories across files and CI shards. It fl
 
 [Search the guide](https://devesh-yadav10.github.io/SuiteSentry/#guide) · [Interactive demo](https://devesh-yadav10.github.io/SuiteSentry/) · [Wiki](https://github.com/Devesh-Yadav10/SuiteSentry/wiki) · [First issues](https://github.com/Devesh-Yadav10/SuiteSentry/issues?q=is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
-[Reproduce a pytest experiment](docs/pytest-pilot.md) where all 11 selected tests passed but one deliberately deselected regression test was missing.
+## What the comparison catches
 
-[See how ranking-eval-audit models a missing regression test](docs/quality.md#case-study-a-ranking-regression-hidden-by-equal-totals) and [reproduce the 100,000-test comparison](docs/quality.md#comparing-100000-tests-per-report).
+| Example | What changed | What SuiteSentry reported |
+| --- | --- | --- |
+| [ranking-eval-audit](https://github.com/eihabelradie/ranking-eval-audit/pull/34) | A synthetic replacement kept the count at two. | The full-cohort regression test went missing and a new test appeared. |
+| [garmin-workouts experiment](docs/pytest-pilot.md) | We deliberately deselected one test. All 11 remaining tests passed. | The report identified the omitted test by name. |
+| [tox and Hatch recipes](docs/equal-totals.md) | Test selection changed while totals stayed equal. | The comparison exposed replaced or newly skipped tests. |
 
-[Try the tox and Hatch recipes](docs/equal-totals.md) to detect swapped or newly skipped tests when totals stay equal.
+[Reproduce the ranking example](docs/quality.md#case-study-a-ranking-regression-hidden-by-equal-totals) with two XML files. The upstream project merged the example as an optional exercise. Its CI is unchanged.
+
+**100,000 tests per report.** In five local runs on Linux with Python 3.12, the median comparison took **1.573 seconds** and peak memory reached **127.8 MiB**. Every run found one missing, one added and one newly skipped test. [See the single-file benchmark and reproduce it](docs/quality.md#comparing-100000-tests-per-report). Results vary with hardware and report structure.
 
 ## Make your first contribution
 

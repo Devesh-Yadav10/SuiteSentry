@@ -125,3 +125,24 @@ class AdapterTests(unittest.TestCase):
         self.assertIn("| missing | 1 |", body)
         self.assertNotIn("Private", body)
         self.assertNotIn("customer", body)
+
+
+class EmptyRunTests(unittest.TestCase):
+    def test_empty_runs_are_rejected_before_path_conversion(self):
+        import os
+        previous = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                os.chdir(folder)
+                Path("report.xml").write_text('<testsuite><testcase classname="A" name="test"/></testsuite>', encoding="utf-8")
+                for args, index in ((["", "."], 1), ([".", ""], 2)):
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    with self.assertRaises(SystemExit) as error, redirect_stdout(stdout), redirect_stderr(stderr):
+                        review.main(args)
+                    self.assertEqual(error.exception.code, 2)
+                    self.assertIn(f"run {index} must not be empty", stderr.getvalue())
+                    self.assertEqual(stdout.getvalue(), "")
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(review.main([".", "."]), 0)
+            finally:
+                os.chdir(previous)

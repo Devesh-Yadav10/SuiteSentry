@@ -564,3 +564,35 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline([str(self.folder / "missing"), str(self.file)]), 2)
         self.assertIn("suitesentry-baseline:", other.getvalue())
         self.assertNotIn("choose a new filename", other.getvalue())
+
+    def test_junit_comparison_keeps_literal_spaces_in_nonblank_names(self):
+        def report(names):
+            cases = "".join(
+                f'<testcase classname="C" name="{name}"/>' for name in names
+            )
+            return f'<testsuite name="S">{cases}</testsuite>'
+
+        before = self.folder / "before.xml"
+        current = self.folder / "current.xml"
+        before.write_text(report(["case", " case "]), encoding="utf-8")
+        current.write_text(report(["case"]), encoding="utf-8")
+
+        self.assertEqual(self.run_cli(before, current, "--json"), 1)
+        result = json.loads(self.out.getvalue())
+        self.assertEqual(result["baseline"], 2)
+        self.assertEqual(result["current"], 1)
+        self.assertEqual(result["missing"], [{"classname": "C", "name": " case "}])
+        self.assertEqual(result["newly_skipped"], [])
+        self.assertEqual(result["added"], [])
+        self.assertEqual(result["mixed"], [])
+
+    def test_junit_whitespace_only_name_is_still_invalid(self):
+        invalid = self.folder / "invalid.xml"
+        invalid.write_text(
+            '<testsuite name="S"><testcase classname="C" name="   "/></testsuite>',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "unnamed testcase"):
+            inventory(invalid)
+        self.assertEqual(self.run_cli(invalid, self.before / "before.xml"), 2)
+        self.assertIn("unnamed testcase", self.err.getvalue())

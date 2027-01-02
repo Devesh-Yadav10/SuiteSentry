@@ -85,3 +85,21 @@ The input models 1,000 and 10,000 missing identities. Markdown limits its previe
 Dependabot checks GitHub Actions and Python dependencies weekly. Review changes before merging. Download the JSON artifact from [OpenSSF Scorecard](https://github.com/Devesh-Yadav10/SuiteSentry/actions/workflows/scorecard.yml) to inspect individual checks. Reports run weekly and on demand and are retained for 30 days.
 
 [Report a security issue](../SECURITY.md)
+
+## One million tests through the CLI
+
+Run `python benchmark_cli.py` in the repository root. Each synthetic single-file pair replaces one identity and skips another. The script validates the full result and exit status. It includes interpreter startup, XML parsing, comparison and compact JSON output. Fixture generation is excluded.
+
+| Cases per file | Wall time |
+| ---: | ---: |
+| 10,000 | 0.210 s |
+| 100,000 | 2.394 s |
+| 1,000,000 | 24.460 s |
+
+One run per size on Linux x86_64, CPython 3.12.16. These are observations, not performance targets. Allow several GiB for the largest run. This experiment does not measure peak allocations or shard layout effects.
+
+## When a CSV regression test joins a real suite
+
+In a local pilot, we ran unittest discovery on ranking-eval-audit at 0b3b3b9 and on the change in [PR #37](https://github.com/eihabelradie/ranking-eval-audit/pull/37). A unittest result adapter recorded each started case as JUnit XML. The first run executed 29 tests and the second executed 30. SuiteSentry identified exactly one addition, `test_csv_encoding.EncodingTest.test_bad_bytes_identify_the_source`, with no missing or newly skipped cases.
+
+Reverse those reports and the count drops by one. The actionable detail is which check disappeared. Here a broken UTF-8 CSV could again lose its source filename in the diagnostic without this regression test noticing. This was a local experiment. Upstream CI was unchanged.

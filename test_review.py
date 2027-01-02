@@ -1,0 +1,90 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import suitesentry
+import suitesentry_review as review
+
+
+class ReviewTests(unittest.TestCase):
+    def cli(self, *options):
+        with redirect_stdout(io.StringIO()) as output:
+            code = suitesentry.main(["examples/before", "examples/after", *options])
+        return code, output.getvalue()
+
+    def test_limits_are_independent(self):
+        self.assertEqual(self.cli("--max-missing", "1")[0], 1)
+        self.assertEqual(self.cli("--max-skipped", "1")[0], 1)
+        code, output = self.cli("--max-missing", "1", "--max-skipped", "1", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["missing"][0]["name"], "refund")
+
+    def test_invalid_options(self):
+        for args in (["--html", "--compact-json"], ["--sarif", "--markdown"],
+                     ["--max-missing", "-1"]):
+            with self.assertRaises(SystemExit) as error, redirect_stderr(io.StringIO()):
+                self.cli(*args)
+            self.assertEqual(error.exception.code, 2)
+
+    def test_sarif(self):
+        status, raw = self.cli("--sarif")
+        self.assertEqual(status, 1)
+        report = json.loads(raw)
+        self.assertEqual(report["version"], "2.1.0")
+        self.assertEqual([r["ruleId"] for r in report["runs"][0]["results"]],
+                         ["missing", "newly_skipped"])
+
+    def test_html_is_inert(self):
+        diff = suitesentry.compare({("", "<script>alert(1)</script>"): {"ran"}}, {})
+        self.assertIn("&lt;script&gt;", review.dashboard(diff))
+        self.assertNotIn("<script>", review.dashboard(diff))
+        self.assertIn("refund", self.cli("--html")[1])
+
+    def test_trend(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for n, marker in enumerate(["", "<failure/>", ""]):
+                path = Path(folder) / f"{n}.xml"
+                path.write_text(f'<testsuite><testcase name="a" time="{n*n}">{marker}</testcase>'
+                                '<testcase name="b" time="nan"><skipped/></testcase></testsuite>')
+                paths.append(path)
+            report = review.analyze(paths, 1)
+            self.assertEqual(report["flaky_candidates"][0]["outcomes"], ["passed", "failed", "passed"])
+            self.assertEqual(report["slowdowns"], [{"classname": "", "name": "a", "before": 1, "after": 4}])
+            self.assertEqual(report["runs"][1], {"unique": 2, "failed": 1, "skipped_only": 1})
+            self.assertFalse(review.analyze(paths, 3)["slowdowns"])
+
+    def test_rename_advice_preserves_losses(self):
+        diff = suitesentry.compare({("Cart", "refund_v1"): {"ran"}}, {("Cart", "refund_v2"): {"ran"}})
+        self.assertEqual(list(review.suggestions(diff))[0]["possible_name"], "refund_v2")
+        self.assertEqual(len(diff["missing"]), 1)
+        diff["added"].append({"classname": "Cart", "name": "refund_v3"})
+        self.assertFalse(list(review.suggestions(diff)))
+
+    def test_history_errors(self):
+        for argv in (["a"], ["a", "b", "--seconds", "nan"], ["missing.xml", "b"]):
+            with self.assertRaises(SystemExit) as error, redirect_stderr(io.StringIO()):
+                review.main(argv)
+            self.assertEqual(error.exception.code, 2)
+
+class AdapterTests(unittest.TestCase):
+    def test_promotion_is_explicit(self):
+        from examples.trusted_baseline import main
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+            self.assertEqual(main([folder, "examples/before", "--promote"]), 0)
+            self.assertEqual(main([folder, "examples/after"]), 1)
+            self.assertEqual(len(list(Path(folder).glob("*.xml"))), 1)
+            self.assertEqual(main([folder, "examples/after", "--promote"]), 0)
+            self.assertEqual(main([folder, "examples/after"]), 0)
+            self.assertEqual(len(list(Path(folder).glob("*.xml"))), 2)
+
+    def test_comment_is_counts_only(self):
+        from examples.pr_summary import summary
+        report = suitesentry.compare({("Private", "customer"): {"ran"}}, {})
+        body = summary(report)
+        self.assertIn("| missing | 1 |", body)
+        self.assertNotIn("Private", body)
+        self.assertNotIn("customer", body)

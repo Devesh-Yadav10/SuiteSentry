@@ -1,5 +1,7 @@
 # SuiteSentry
 
+[Compare local XML files](https://devesh-yadav10.github.io/SuiteSentry/playground.html) · [Review tools and CI recipes](docs/review.md) · [Million-test benchmark](docs/quality.md#one-million-tests-through-the-cli)
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo.png">
   <img src="docs/demo.gif" width="100%" alt="SuiteSentry reports three tests in each run. Cart refund is missing, coupon is newly skipped and shipping was added.">

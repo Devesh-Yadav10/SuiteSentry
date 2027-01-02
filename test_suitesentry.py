@@ -52,6 +52,16 @@ class Tests(unittest.TestCase):
             self.assertIn("Billing", self.out.getvalue())
             self.assertIn("refund", self.out.getvalue())
 
+        self.assert_review_identity(self.file, after, 'suite ["Billing"] :: refund')
+
+    def assert_review_identity(self, before, after, expected):
+        args = (before, after, "--identity", "suite-fallback")
+        self.assertEqual(self.run_cli(*args, "--sarif"), 1)
+        results = json.loads(self.out.getvalue())["runs"][0]["results"]
+        self.assertEqual(results[0]["message"]["text"], "missing: " + expected)
+        self.assertEqual(self.run_cli(*args, "--html"), 1)
+        self.assertIn(expected, html.unescape(self.out.getvalue()))
+
     def test_suite_fallback_preserves_boundaries_and_ignores_shard_filenames(self):
         self.file.write_text(
             '<testsuites xmlns="urn:junit">'
@@ -70,6 +80,11 @@ class Tests(unittest.TestCase):
                            encoding="utf-8")
         self.assertEqual(self.run_cli(self.file, renamed, *flags), 1)
         self.assertEqual(json.loads(self.out.getvalue())["missing"][0]["suite_path"], ["A", "B"])
+
+        self.assert_review_identity(self.file, renamed, 'suite ["A", "B"] :: run')
+        renamed.write_text('<testsuite name="A"><testsuite name="B"><testcase name="run"/>'
+                           '</testsuite></testsuite>', encoding="utf-8")
+        self.assert_review_identity(self.file, renamed, 'suite ["A/B"] :: run')
 
     def test_suite_fallback_snapshot_and_classname_precedence(self):
         self.file.write_text(

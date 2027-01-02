@@ -67,10 +67,31 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(list(review.suggestions(diff)))
 
     def test_history_errors(self):
-        for argv in (["a"], ["a", "b", "--seconds", "nan"], ["missing.xml", "b"]):
-            with self.assertRaises(SystemExit) as error, redirect_stderr(io.StringIO()):
+        cases = (
+            (["a"], "provide at least two runs to compare"),
+            (["a", "b", "--seconds", "-1"], "--seconds must be a finite nonnegative slowdown threshold"),
+            (["a", "b", "--seconds", "nan"], "--seconds must be a finite nonnegative slowdown threshold"),
+            (["a", "b", "--seconds", "inf"], "--seconds must be a finite nonnegative slowdown threshold"),
+            (["missing.xml", "b"], None),
+        )
+        for argv, expected in cases:
+            stderr = io.StringIO()
+            stdout = io.StringIO()
+            with self.assertRaises(SystemExit) as error, redirect_stderr(stderr), redirect_stdout(stdout):
                 review.main(argv)
             self.assertEqual(error.exception.code, 2)
+            self.assertEqual(stdout.getvalue(), "")
+            if expected is not None:
+                self.assertIn(expected, stderr.getvalue())
+
+    def test_zero_seconds_is_valid_with_two_example_directories(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            review.main(["examples/before", "examples/after", "--seconds", "0"])
+        self.assertEqual(stderr.getvalue(), "")
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(len(report["runs"]), 2)
 
     def test_invalid_junit_timings_do_not_hide_executed_tests(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -117,8 +117,10 @@ def main(argv=None):
         if run == "":
             parser.error(f"run {index} must not be empty")
     args.runs = [Path(run) for run in args.runs]
-    if len(args.runs) < 2 or not math.isfinite(args.seconds) or args.seconds < 0:
-        parser.error("provide at least two runs and a finite nonnegative slowdown threshold")
+    if len(args.runs) < 2:
+        parser.error("provide at least two runs to compare")
+    if not math.isfinite(args.seconds) or args.seconds < 0:
+        parser.error("--seconds must be a finite nonnegative slowdown threshold")
     try:
         print(json.dumps(analyze(args.runs, args.seconds), indent=2))
     except (ValueError, OSError) as exc:

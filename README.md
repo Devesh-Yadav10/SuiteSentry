@@ -167,6 +167,10 @@ flowchart TD
 
 The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
 
+If a testcase name is missing or blank, the error identifies the report and the
+one-based position of the testcase within that file, counting nested suites in
+document order. For example, `unnamed testcase #2` refers to the second testcase.
+
 An empty current testsuite reports all baseline identities as missing. An empty directory or a zero-byte XML report is an input error. Only conventional testcase elements and direct skipped, error and failure children are interpreted. No schema validation. XML is parsed in memory. Use bounded, trusted artifacts and avoid publishing reports containing sensitive test names.
 
 ## Development

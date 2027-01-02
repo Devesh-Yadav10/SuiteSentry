@@ -294,6 +294,19 @@ class Tests(unittest.TestCase):
                 self.assertEqual(self.run_cli(self.file, self.after, "--report-only"), 2)
                 self.assertTrue(self.err.getvalue())
 
+    def test_unnamed_testcase_position_restarts_in_each_report(self):
+        (self.folder / "first.xml").write_text(
+            '<testsuite><testcase name="private-first"/></testsuite>')
+        for attribute in ("", ' name="   "'):
+            with self.subTest(attribute=attribute):
+                self.file.write_text(
+                    '<testsuites><testsuite><testcase name="private-second"/>'
+                    f'<testsuite><testcase{attribute}/></testsuite></testsuite></testsuites>')
+                self.assertEqual(self.run_cli(self.before, self.folder, "--json", "--report-only"), 2)
+                self.assertEqual(self.out.getvalue(), "")
+                self.assertIn("run.xml: unnamed testcase #2", self.err.getvalue())
+                self.assertNotIn("private-", self.err.getvalue())
+
     def test_malformed_shard_prevents_partial_json_report(self):
         (self.folder / "a.xml").write_text('<testsuite><testcase classname="Cart" name="tax"/></testsuite>')
         broken = self.folder / "z.xml"

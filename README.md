@@ -56,7 +56,7 @@ suitesentry-review --help
 ```
 
 For reproducible CI installations, pin a reviewed version, for example
-`python -m pip install suitesentry==0.3.0`.
+`python -m pip install suitesentry==0.4.0`.
 
 ## Try it offline
 
@@ -87,12 +87,12 @@ required. Set up Python 3.10+ on a Linux runner first.
 
 After checking out this repository, add the following step to a workflow job
 to try the included synthetic reports. The Action is pinned to the commit
-released as [v0.3.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.3.0):
+released as [v0.4.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.4.0):
 
 ```yaml
 - name: Compare sample reports with SuiteSentry
   id: released
-  uses: Devesh-Yadav10/SuiteSentry@37f726de8e7eecd5201a9c8cae616fc37dbf90b6 # v0.3.0
+  uses: Devesh-Yadav10/SuiteSentry@460cd769aa88c4cf29294ecfac72a537bbad256a # v0.4.0
   with:
     baseline: examples/before
     current: examples/after

@@ -61,7 +61,30 @@ def reports(path):
             if item.suffix.lower() == ".xml" and item.is_file())
 
 
-def inventory(path, *, manifest=None, duplicate_reports=None):
+def add_identity_option(parser):
+    parser.add_argument("--identity", choices=("default", "suite-fallback"), default="default",
+                        help="suite-fallback uses suite names for tests without a classname")
+
+
+def _cases(root, identity):
+    if identity != "suite-fallback":
+        for node in root.iter():
+            if tag(node) == "testcase":
+                yield node, ()
+        return
+
+    # Walk in document order without relying on Python's recursion limit.
+    stack = [(root, ())]
+    while stack:
+        node, path = stack.pop()
+        if tag(node) == "testsuite":
+            path += (node.get("name", ""),)
+        elif tag(node) == "testcase":
+            yield node, path
+        stack.extend((child, path) for child in reversed(node))
+
+
+def inventory(path, *, manifest=None, duplicate_reports=None, identity="default"):
     """Merge identities across reports; optionally collect within-file duplicate counts."""
     path = Path(path)
     if manifest is not None:
@@ -87,14 +110,13 @@ def inventory(path, *, manifest=None, duplicate_reports=None):
             if tag(root) not in {"testsuites", "testsuite"}:
                 raise ValueError("expected testsuite or testsuites")
             position = 0
-            for case in root.iter():
-                if tag(case) != "testcase":
-                    continue
-                position += 1
+            for position, (case, path_names) in enumerate(_cases(root, identity), 1):
                 name = case.get("name", "")
                 if not name.strip():
                     raise ValueError(f"unnamed testcase #{position}")
                 key = case.get("classname", ""), name
+                if identity == "suite-fallback" and not key[0]:
+                    key += (path_names,)
                 if duplicate_reports is not None:
                     seen.add(key)
                 marks = {tag(child) for child in case}
@@ -113,7 +135,13 @@ def inventory(path, *, manifest=None, duplicate_reports=None):
 
 def compare(before, after):
     def rows(keys):
-        return [{"classname": cls, "name": name} for cls, name in sorted(keys)]
+        result = []
+        for key in sorted(keys):
+            row = {"classname": key[0], "name": key[1]}
+            if len(key) == 3:
+                row["suite_path"] = list(key[2])
+            result.append(row)
+        return result
 
     shared = before.keys() & after.keys()
     return {
@@ -130,6 +158,12 @@ def markdown_name(value):
     """Render an identity as literal, single-line text, not Markdown syntax."""
     return "".join(f"&#{ord(char)};" if char in punctuation else char
                    for char in repr(value))
+
+
+def display_identity(item, render):
+    prefix = ("suite " + render(item["suite_path"]) if "suite_path" in item
+              else render(item["classname"]))
+    return prefix + " :: " + render(item["name"])
 
 
 def print_markdown(result):
@@ -153,7 +187,7 @@ def print_markdown(result):
         if not rows:
             print("- None")
         for item in rows[:limit]:
-            print_example(f"- {markdown_name(item['classname'])} :: {markdown_name(item['name'])}")
+            print_example("- " + display_identity(item, markdown_name))
         if len(rows) > limit:
             print_example(f"- … {len(rows) - limit} more")
 
@@ -163,6 +197,7 @@ def main(argv=None):
     parser.add_argument("baseline", type=Path)
     parser.add_argument("current", type=Path)
     parser.add_argument("--manifest", type=Path, help="expected current XML paths, one per line")
+    add_identity_option(parser)
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--markdown", action="store_true", help="render a bounded Markdown summary")
@@ -176,7 +211,8 @@ def main(argv=None):
     collect_duplicates = args.json or args.compact_json
     for side, path in (("baseline", args.baseline), ("current", args.current)):
         try:
-            runs.append(inventory(path, manifest=args.manifest if side == "current" else None,
+            runs.append(inventory(path, identity=args.identity,
+                                  manifest=args.manifest if side == "current" else None,
                                   duplicate_reports=duplicate_reports[side] if collect_duplicates else None))
             if not runs[0]:
                 raise ValueError(f"{path}: contains no test cases")
@@ -206,7 +242,7 @@ def main(argv=None):
         for category in ("missing", "newly_skipped", "added", "mixed"):
             print(f"{category}: {len(result[category])}")
             for item in result[category]:
-                print("  " + ascii(item["classname"]) + " :: " + ascii(item["name"]))
+                print("  " + display_identity(item, ascii))
     return int(not args.report_only and bool(result["missing"] or result["newly_skipped"]))
 
 

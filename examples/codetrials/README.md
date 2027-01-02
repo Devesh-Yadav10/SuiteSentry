@@ -35,3 +35,12 @@ status as a separate check. A complete inventory can include failed tests.
 
 The counts are expectations for these fixtures only. No private reports or
 uploaded artifacts are needed.
+
+## Run on GitHub
+
+Once the workflow is on the default branch, maintainers can open **Actions**
+and select **Compare JUnit execution and clean passes** → **Run workflow**.
+Select the trusted branch containing the example. The summary shows the same
+three rows. The run uses the selected SuiteSentry commit, the fixed CodeTrials
+commit above and read-only repository permissions. It has no automatic
+triggers and requires no configured secrets.

@@ -45,7 +45,16 @@ def check_shards(directory, manifest):
     if missing:
         display = Repr()
         display.maxstring = 160
-        preview = ", ".join(display.repr(name) for name in missing[:10])
+        entries = []
+        for name in missing[:10]:
+            entry = display.repr(name)
+            if name not in discovered:
+                folded = name.casefold()
+                matches = [candidate for candidate in discovered if candidate.casefold() == folded]
+                if len(matches) == 1 and discovered[matches[0]].resolve().is_relative_to(root):
+                    entry += f" (case-only match: {display.repr(matches[0])})"
+            entries.append(entry)
+        preview = ", ".join(entries)
         if len(missing) > 10:
             preview += f" (and {len(missing) - 10} more)"
         label = "shard" if len(missing) == 1 else "shards"

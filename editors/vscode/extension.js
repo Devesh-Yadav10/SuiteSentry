@@ -3,14 +3,16 @@ const { execFile } = require('node:child_process');
 
 exports.activate = context => {
   const output = vscode.window.createOutputChannel('SuiteSentry');
-  const pick = title => vscode.window.showOpenDialog({
-    title, canSelectMany: false, filters: { 'JUnit XML': ['xml'] }
-  });
-  context.subscriptions.push(output, vscode.commands.registerCommand('suitesentry.compare', async () => {
+  const register = (command, folders) => vscode.commands.registerCommand(command, async () => {
     if (!vscode.workspace.isTrusted) return;
-    const baseline = await pick('Choose baseline XML');
+    const pick = side => vscode.window.showOpenDialog({
+      title: 'Choose ' + side + (folders ? ' report folder' : ' XML'),
+      canSelectMany: false, canSelectFiles: !folders, canSelectFolders: folders,
+      ...(folders ? {} : { filters: { 'JUnit XML': ['xml'] } })
+    });
+    const baseline = await pick('baseline');
     if (!baseline?.length) return;
-    const current = await pick('Choose current XML');
+    const current = await pick('current');
     if (!current?.length) return;
     execFile('suitesentry', ['--', baseline[0].fsPath, current[0].fsPath],
       { timeout: 120000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -24,5 +26,7 @@ exports.activate = context => {
         }
         output.show(true);
       });
-  }));
+  });
+  context.subscriptions.push(output, register('suitesentry.compare', false),
+    register('suitesentry.compareFolders', true));
 };

@@ -1,6 +1,6 @@
 # SuiteSentry
 
-[Compare local XML files](https://devesh-yadav10.github.io/SuiteSentry/playground.html) · [Review tools and CI recipes](docs/review.md) · [Million-test benchmark](docs/quality.md#one-million-tests-through-the-cli)
+[Community and pilots](https://devesh-yadav10.github.io/SuiteSentry/community.html) · [Compare local XML files](https://devesh-yadav10.github.io/SuiteSentry/playground.html) · [Review tools and CI recipes](docs/review.md) · [Million-test benchmark](docs/quality.md#one-million-tests-through-the-cli)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo.png">
@@ -109,6 +109,8 @@ the job on test loss. Invalid input fails even in report-only mode. Optionally
 provide a manifest with the expected current shard paths; see the CI guide.
 
 ## Use in CI
+
+Compare matching artifacts in [GitLab](docs/review.md#gitlab) or [Jenkins](docs/review.md#jenkins). For a local check, [compare two files or shard directories in VS Code](docs/review.md#vs-code-development-preview).
 
 See [tested JUnit examples](examples/reporters/README.md) for Vitest, Playwright, Gradle, Go and .NET.
 

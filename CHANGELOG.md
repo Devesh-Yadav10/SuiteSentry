@@ -1,6 +1,17 @@
 # Release notes
 
-## 0.3.0 candidate
+## 0.4.0
+
+- Reject empty run paths in the review command. Explain how to fix empty report folders and non-JUnit XML in a shard directory.
+
+- Use `--identity suite-fallback` to distinguish classless tests by suite path. Existing reports still match by class and name by default.
+- Get a case-sensitive spelling suggestion for a uniquely matching missing shard and a clearer error when a snapshot parent directory is missing.
+- Compare entire report directories from the VS Code development extension.
+- Review PHPUnit data sets and invalid JUnit timing coverage in the regression suite.
+
+See the [community report](https://devesh-yadav10.github.io/SuiteSentry/community.html) for contributors and pilot results.
+
+## [0.3.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.3.0)
 
 - Compare local UTF-8 shards in the browser, export HTML and SARIF, and set independent loss limits.
 - Review historical outcomes, possible renames and duration changes with `suitesentry-review`.

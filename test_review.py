@@ -59,6 +59,18 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(report["runs"][1], {"unique": 2, "failed": 1, "skipped_only": 1})
             self.assertFalse(review.analyze(paths, 3)["slowdowns"])
 
+    def test_trend_keeps_slowest_duplicate_timing(self):
+        for order in ((4, 1), (1, 4)):
+            with self.subTest(order=order), tempfile.TemporaryDirectory() as folder:
+                baseline = Path(folder) / "before.xml"
+                baseline.write_text('<testsuite><testcase name="cart" time="1"/></testsuite>')
+                latest = Path(folder) / "after.xml"
+                cases = "".join(f'<testcase name="cart" time="{time}"/>' for time in order)
+                latest.write_text(f"<testsuite>{cases}</testsuite>")
+                report = review.analyze([baseline, latest], 1)
+                self.assertEqual(report["runs"][1]["unique"], 1)
+                self.assertEqual(report["slowdowns"], [{"classname": "", "name": "cart", "before": 1, "after": 4}])
+
     def test_rename_advice_preserves_losses(self):
         diff = suitesentry.compare({("Cart", "refund_v1"): {"ran"}}, {("Cart", "refund_v2"): {"ran"}})
         self.assertEqual(list(review.suggestions(diff))[0]["possible_name"], "refund_v2")

@@ -45,7 +45,8 @@ even in report-only mode. Supply one exact, case-sensitive path per line, relati
 to the current directory of reports, using forward slashes. Generate the list
 from your build matrix before downloading artifacts. Extra XML files are also
 compared. A present empty testsuite is valid. Missing files, malformed XML,
-absolute paths and parent traversal are input errors.
+absolute paths and parent traversal are input errors. Paths containing NUL
+bytes are rejected with the manifest path and line number before discovery.
 
 Both commands name the manifest path if the manifest itself is missing,
 and report an empty manifest separately. With `--manifest`, supply a report

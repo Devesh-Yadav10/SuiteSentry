@@ -56,7 +56,11 @@ inputs exit 2 without producing comparison JSON or a new snapshot.
 Both commands list up to ten distinct missing or external paths in manifest
 order on stderr, shortening long names and counting any additional paths.
 For example, if only `mac.xml` arrives for a three-platform run, the same
-error can identify both `linux.xml` and `windows.xml`.
+error can identify both `linux.xml` and `windows.xml`. If a missing path has
+exactly one discovered case-insensitive match within the report directory,
+the diagnostic also suggests its spelling (for example, `API.xml` versus
+`api.xml`). Matching remains case-sensitive; review and correct the manifest
+before retrying. The command still exits 2.
 
 ## Why a missing test can look like a clean run
 

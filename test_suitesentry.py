@@ -308,6 +308,97 @@ class Tests(unittest.TestCase):
             self.assertNotIn("mac.xml", message)
             self.assertNotIn("private-marker", message)
 
+    def test_case_only_manifest_hint_for_both_commands(self):
+        reports = self.folder / "reports"
+        (reports / "shards").mkdir(parents=True)
+        report = reports / "shards" / "api.xml"
+        report.write_text('<testsuite><testcase name="a"/></testsuite>')
+        before = self.folder / "before.xml"
+        before.write_bytes(report.read_bytes())
+        manifest = self.folder / "expected.txt"
+        args = ["--manifest", str(manifest)]
+        manifest.write_text("Shards/API.xml\n")
+        diagnostic = "missing or external shard: 'Shards/API.xml' (case-only match: 'shards/api.xml')"
+        self.assertEqual(self.run_cli(before, reports, *args, "--json", "--report-only"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertEqual(self.err.getvalue(), f"suitesentry: current: {diagnostic}\n")
+        with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(baseline([str(reports), str(self.file), *args]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue(), f"suitesentry-baseline: {diagnostic}\n")
+        self.assertFalse(self.file.exists())
+
+        manifest.write_text("shards/api.xml\n")
+        self.assertEqual(self.run_cli(before, reports, *args, "--json"), 0)
+        self.assertEqual(self.err.getvalue(), "")
+        self.assertEqual(json.loads(self.out.getvalue())["current"], 1)
+        self.assertEqual(baseline([str(reports), str(self.file), *args]), 0)
+        self.assertEqual(inventory(self.file), inventory(before))
+
+    def test_case_only_manifest_hint_excludes_ambiguous_and_unrelated_paths(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        manifest = self.folder / "expected.txt"
+        before = self.folder / "before.xml"
+        before.write_text('<testsuite><testcase name="a"/></testsuite>')
+        # Mock spelling variants so the test also works on case-insensitive filesystems.
+        discovered = [reports / "API.xml", reports / "Api.xml", reports / "other.xml"]
+        for name in ("api.xml", "unknown.xml", "nested/other.xml"):
+            manifest.write_text(name + "\n")
+            args = ["--manifest", str(manifest)]
+            diagnostic = f"missing or external shard: {name!r}"
+            with self.subTest(name=name), patch("suitesentry.reports", return_value=discovered):
+                self.assertEqual(self.run_cli(before, reports, *args, "--json"), 2)
+                self.assertEqual(self.out.getvalue(), "")
+                self.assertEqual(self.err.getvalue(), f"suitesentry: current: {diagnostic}\n")
+                with redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(baseline([str(reports), str(self.file), *args]), 2)
+                self.assertEqual(err.getvalue(), f"suitesentry-baseline: {diagnostic}\n")
+                self.assertFalse(self.file.exists())
+
+    def test_case_only_manifest_hint_does_not_suggest_external_shard(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        before = self.folder / "before.xml"
+        before.write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        candidate = reports / "api.xml"
+        resolve = Path.resolve
+
+        def resolve_external(path):
+            return resolve(before) if path == candidate else resolve(path)
+
+        with patch("suitesentry.reports", return_value=[candidate]), patch.object(
+                Path, "resolve", resolve_external):
+            for name in ("API.xml", "api.xml"):
+                with self.subTest(name=name):
+                    manifest.write_text(name + "\n")
+                    self.assertEqual(self.run_cli(before, reports, "--manifest", manifest, "--json"), 2)
+                    self.assertEqual(self.err.getvalue(),
+                                     f"suitesentry: current: missing or external shard: {name!r}\n")
+                    self.assertEqual(self.out.getvalue(), "")
+
+    def test_case_only_manifest_hint_is_bounded_and_in_manifest_order(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        manifest = self.folder / "expected.txt"
+        names = ["A" * 240 + ".xml"] + [f"job-{i}.xml" for i in range(12)]
+        manifest.write_text("\n".join([*names, names[0]]))
+        discovered = [reports / name.swapcase() for name in reversed(names)]
+        before = self.folder / "before.xml"
+        before.write_text('<testsuite><testcase name="a"/></testsuite>')
+        with patch("suitesentry.reports", return_value=discovered):
+            self.assertEqual(self.run_cli(before, reports, "--manifest", manifest), 2)
+        message = self.err.getvalue()
+        self.assertEqual(message.count("case-only match:"), 10)
+        self.assertLess(len(message), 4000)
+        self.assertNotIn(names[0], message)
+        self.assertNotIn(names[0].swapcase(), message)
+        self.assertLess(message.index("job-0.xml"), message.index("job-1.xml"))
+        self.assertIn("JOB-8.XML", message)
+        self.assertNotIn("JOB-9.XML", message)
+        self.assertIn("3 more", message)
+
     def test_missing_shard_summary_is_bounded(self):
         manifest = self.folder / "expected.txt"
         names = ["a" * 3000 + ".xml"] + [f"job-{i}.xml" for i in range(12)]

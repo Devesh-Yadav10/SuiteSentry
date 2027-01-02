@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.3.0 candidate
+
+- Compare local UTF-8 shards in the browser, export HTML and SARIF, and set independent loss limits.
+- Review historical outcomes, possible renames and duration changes with `suitesentry-review`.
+- Try the local VS Code preview, versioned snapshots and counts-only comment helper. See [review tools](docs/review.md).
+
 ## [0.2.0](https://github.com/Devesh-Yadav10/SuiteSentry/releases/tag/v0.2.0)
 
 - Use `--compact-json` for single-line output. Diagnostics now identify empty reports and list missing shards. The Action exposes baseline, current, missing, newly_skipped, added and mixed counts.

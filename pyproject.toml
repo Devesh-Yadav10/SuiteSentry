@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "suitesentry"
-version = "0.2.0"
+version = "0.3.0"
 description = "Detect missing and newly skipped tests across JUnit XML shards"
 requires-python = ">=3.10"
 readme = "README.md"
@@ -14,9 +14,10 @@ license-files = ["LICENSE"]
 [project.scripts]
 suitesentry = "suitesentry:main"
 suitesentry-baseline = "suitesentry_baseline:main"
+suitesentry-review = "suitesentry_review:main"
 
 [tool.setuptools]
-py-modules = ["suitesentry", "suitesentry_baseline"]
+py-modules = ["suitesentry", "suitesentry_baseline", "suitesentry_review"]
 
 [project.urls]
 Repository = "https://github.com/Devesh-Yadav10/SuiteSentry"

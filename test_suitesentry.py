@@ -567,6 +567,51 @@ class Tests(unittest.TestCase):
             (self.folder / f"{i}.xml").write_text(f'<testsuite><testcase classname="Cart" name="{name}"/></testsuite>')
         self.assertEqual(self.run_cli(self.before, self.folder), 0)
 
+    def test_comparison_and_snapshot_ignore_shard_and_case_order(self):
+        shards = [
+            [("B", "a", False), ("A", "z", False), ("C", "z", True), ("D", "both", True)],
+            [("C", "b", True), ("A", "b", False), ("D", "both", False)],
+        ]
+        self.file.write_text(
+            '<testsuite><testcase classname="C" name="z"/><testcase classname="C" name="b"/>'
+            '<testcase classname="D" name="both"/></testsuite>', encoding="utf-8")
+
+        comparisons = []
+        snapshots = []
+        for index, names in enumerate([("a.xml", "b.xml"), ("z.xml", "m.xml")]):
+            reports = self.folder / f"reports-{index}"
+            reports.mkdir()
+            for name, cases in zip(names, shards):
+                suite = ET.Element("testsuite")
+                for cls, test, skipped in (reversed(cases) if index else cases):
+                    case = ET.SubElement(suite, "testcase", classname=cls, name=test)
+                    if skipped:
+                        ET.SubElement(case, "skipped")
+                ET.ElementTree(suite).write(reports / name)
+
+            self.assertEqual(self.run_cli(self.file, reports, "--json", "--report-only"), 0)
+            comparisons.append(self.out.getvalue())
+            output = self.folder / f"baseline-{index}.xml"
+            self.assertEqual(baseline([str(reports), str(output)]), 0)
+            snapshots.append(output.read_bytes())
+            restored = inventory(output)
+            self.assertEqual(restored[("D", "both")], {"ran", "skipped"})
+            self.assertEqual(restored, inventory(reports))
+
+        self.assertEqual(comparisons[0], comparisons[1])
+        result = json.loads(comparisons[0])
+        self.assertEqual(result["added"], [
+            {"classname": "A", "name": "b"},
+            {"classname": "A", "name": "z"},
+            {"classname": "B", "name": "a"},
+        ])
+        self.assertEqual(result["newly_skipped"], [
+            {"classname": "C", "name": "b"},
+            {"classname": "C", "name": "z"},
+        ])
+        self.assertTrue(snapshots[0])
+        self.assertEqual(snapshots[0], snapshots[1])
+
     def test_existing_skip(self):
         self.assertEqual(self.run_cli(self.after, self.after), 0)
 

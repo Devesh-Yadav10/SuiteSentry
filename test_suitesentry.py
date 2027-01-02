@@ -36,6 +36,28 @@ class Tests(unittest.TestCase):
         baseline = inventory(self.before)
         self.assertEqual(json.loads(self.out.getvalue()), compare(baseline, baseline))
 
+    def test_hard_link_alias_warns_without_changing_json(self):
+        original = self.folder / "report.xml"
+        original.write_text(
+            '<testsuite><testcase classname="C" name="a"/></testsuite>',
+            encoding="utf-8",
+        )
+        alias = self.folder / "alias.xml"
+        try:
+            os.link(original, alias)
+        except OSError as exc:
+            self.skipTest(f"filesystem cannot create hard links: {exc}")
+
+        self.assertEqual(self.run_cli(original, alias, "--json"), 0)
+        lines = self.err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("same location", lines[0])
+        result = json.loads(self.out.getvalue())
+        self.assertEqual(result["baseline"], 1)
+        self.assertEqual(result["current"], 1)
+        for key in ("missing", "newly_skipped", "added", "mixed"):
+            self.assertEqual(result[key], [])
+
     def test_samefile_oserror_preserves_comparison(self):
         args = (self.before, self.after, "--json")
         self.assertEqual(self.run_cli(*args), 1)

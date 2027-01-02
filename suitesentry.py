@@ -32,6 +32,7 @@ def check_shards(directory, manifest):
         raise ValueError(f"{manifest}: empty manifest")
     for line, name in enumerate(expected, 1):
         if (not name or name != name.strip() or "\\" in name or ":" in name
+                or "\x00" in name
                 or any(part in {"", ".", ".."} for part in name.split("/"))
                 or Path(name).suffix.lower() != ".xml"):
             raise ValueError(f"{manifest}: invalid relative XML path at line {line}")

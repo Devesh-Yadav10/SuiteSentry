@@ -175,6 +175,49 @@ class Tests(unittest.TestCase):
             self.assertNotIn("manifest not found", err.getvalue())
             self.assertFalse(self.file.exists())
 
+    def test_manifest_rejects_nul_at_line_two_before_discovery(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        before = self.folder / "before.xml"
+        before.write_text('<testsuite><testcase name="a"/></testsuite>')
+        (reports / "good.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_bytes(b"good.xml\nbad\x00.xml\n")
+        args = ["--manifest", str(manifest)]
+        message = f"{manifest}: invalid relative XML path at line 2"
+
+        self.assertEqual(self.run_cli(before, reports, *args, "--json", "--report-only"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn(message, self.err.getvalue())
+        self.assertNotIn("missing or external shard", self.err.getvalue())
+
+        with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(baseline([str(reports), str(self.file), *args]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn(message, err.getvalue())
+        self.assertNotIn("missing or external shard", err.getvalue())
+        self.assertFalse(self.file.exists())
+
+        with patch("suitesentry.reports") as discovery:
+            with self.assertRaisesRegex(ValueError, "invalid relative XML path at line 2"):
+                inventory(reports, manifest=manifest)
+            discovery.assert_not_called()
+
+    def test_manifest_accepts_unicode_filename_on_both_commands(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        name = "測試.xml"
+        (reports / name).write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_text(name + "\n", encoding="utf-8")
+        args = ["--manifest", str(manifest)]
+
+        self.assertEqual(baseline([str(reports), str(self.file), *args]), 0)
+        self.assertEqual(inventory(self.file), {("", "a"): {"ran"}})
+        self.assertEqual(self.run_cli(self.file, reports, *args, "--json"), 0)
+        self.assertEqual(self.err.getvalue(), "")
+        self.assertEqual(json.loads(self.out.getvalue())["current"], 1)
+
     def test_missing_shards_in_manifest_order_for_both_commands(self):
         reports = self.folder / "reports"
         reports.mkdir()

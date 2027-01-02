@@ -13,6 +13,8 @@ CATEGORIES = ("missing", "newly_skipped", "added", "mixed")
 
 
 def identity(row):
+    if "suite_path" in row:
+        return f"suite {json.dumps(row['suite_path'], ensure_ascii=False)} :: {row['name']}"
     return f"{row['classname']} :: {row['name']}"
 
 

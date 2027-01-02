@@ -29,6 +29,78 @@ class Tests(unittest.TestCase):
         with redirect_stdout(self.out), redirect_stderr(self.err):
             return main(list(map(str, args)))
 
+    def test_suite_fallback_exposes_missing_case_without_changing_default(self):
+        after = self.folder / "renamed.xml"
+        cart = '<testsuite name="Cart"><testcase name="refund"/></testsuite>'
+        billing = '<testsuite name="Billing"><testcase name="refund"/></testsuite>'
+        self.file.write_text(f"<testsuites>{cart}{billing}</testsuites>", encoding="utf-8")
+        after.write_text(cart, encoding="utf-8")
+        self.assertEqual(self.run_cli(self.file, after, "--json"), 0)
+        self.assertEqual(json.loads(self.out.getvalue())["baseline"], 1)
+
+        args = (self.file, after, "--identity", "suite-fallback")
+        self.assertEqual(self.run_cli(*args, "--compact-json"), 1)
+        self.assertEqual(self.err.getvalue(), "")
+        report = json.loads(self.out.getvalue())
+        self.assertEqual(report["baseline"], 2)
+        self.assertNotIn("duplicate_reports", report)
+        self.assertEqual(report["missing"], [
+            {"classname": "", "name": "refund", "suite_path": ["Billing"]}
+        ])
+        for flags in ([], ["--markdown"]):
+            self.assertEqual(self.run_cli(*args, *flags), 1)
+            self.assertIn("Billing", self.out.getvalue())
+            self.assertIn("refund", self.out.getvalue())
+
+        self.assert_review_identity(self.file, after, 'suite ["Billing"] :: refund')
+
+    def assert_review_identity(self, before, after, expected):
+        args = (before, after, "--identity", "suite-fallback")
+        self.assertEqual(self.run_cli(*args, "--sarif"), 1)
+        results = json.loads(self.out.getvalue())["runs"][0]["results"]
+        self.assertEqual(results[0]["message"]["text"], "missing: " + expected)
+        self.assertEqual(self.run_cli(*args, "--html"), 1)
+        self.assertIn(expected, html.unescape(self.out.getvalue()))
+
+    def test_suite_fallback_preserves_boundaries_and_ignores_shard_filenames(self):
+        self.file.write_text(
+            '<testsuites xmlns="urn:junit">'
+            '<testsuite name="A/B"><testcase name="run"/></testsuite>'
+            '<testsuite name="A"><testsuite name="B"><testcase name="run"><skipped/>'
+            '</testcase></testsuite></testsuite></testsuites>', encoding="utf-8")
+        renamed = self.folder / "shard-2.xml"
+        renamed.write_bytes(self.file.read_bytes())
+        flags = ["--identity", "suite-fallback", "--json"]
+        self.assertEqual(self.run_cli(self.file, renamed, *flags), 0)
+        report = json.loads(self.out.getvalue())
+        self.assertEqual(report["baseline"], 2)
+        self.assertEqual(report["mixed"], [])
+
+        renamed.write_text('<testsuite name="A/B"><testcase name="run"/></testsuite>',
+                           encoding="utf-8")
+        self.assertEqual(self.run_cli(self.file, renamed, *flags), 1)
+        self.assertEqual(json.loads(self.out.getvalue())["missing"][0]["suite_path"], ["A", "B"])
+
+        self.assert_review_identity(self.file, renamed, 'suite ["A", "B"] :: run')
+        renamed.write_text('<testsuite name="A"><testsuite name="B"><testcase name="run"/>'
+                           '</testsuite></testsuite>', encoding="utf-8")
+        self.assert_review_identity(self.file, renamed, 'suite ["A/B"] :: run')
+
+    def test_suite_fallback_snapshot_and_classname_precedence(self):
+        self.file.write_text(
+            '<testsuite name="old"><testsuite><testcase name="run"/>'
+            '<testcase name="run" classname="C"/></testsuite></testsuite>', encoding="utf-8")
+        snapshot = self.folder / "snapshot.xml"
+        flags = ["--identity", "suite-fallback"]
+        self.assertEqual(baseline([str(self.file), str(snapshot), *flags]), 0)
+        self.assertEqual(self.run_cli(snapshot, self.file, *flags), 0)
+        self.file.write_text(self.file.read_text(encoding="utf-8").replace("old", "new"),
+                             encoding="utf-8")
+        self.assertEqual(self.run_cli(snapshot, self.file, *flags, "--json"), 1)
+        report = json.loads(self.out.getvalue())
+        self.assertEqual([r["suite_path"] for r in report["missing"]], [["old", ""]])
+        self.assertEqual([r["suite_path"] for r in report["added"]], [["new", ""]])
+
     def test_equivalent_relative_paths_warn_without_changing_json(self):
         alias = self.after / ".." / "before"
         self.assertEqual(self.run_cli(self.before, alias, "--json"), 0)

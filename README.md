@@ -178,7 +178,27 @@ flowchart TD
 ```
 
 
-The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
+By default, the exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
+
+If your reporter omits class names and reuses test names across suites, pass
+`--identity suite-fallback` to the Python CLI. For example, if both Cart and
+Billing run `refund`, this mode detects a missing Billing test even when Cart
+still runs it. A nonempty classname always takes precedence.
+
+```sh
+python suitesentry.py before/ after/ --identity suite-fallback --json
+```
+
+For an absent or empty classname, matching uses the literal test name and the
+ordered names of enclosing `testsuite` elements. JSON includes `suite_path` on
+these rows. Unnamed levels use an empty string. A single suite called `A/B`
+differs from nested suites `A` and `B`. Renaming a shard file has no effect,
+but changing a suite name or grouping can produce a removal and an addition.
+Use the default if your reporter puts changing shard identifiers in suite names.
+
+When using snapshots, pass the same flag to `suitesentry-baseline` and to
+the comparison. Recreate older snapshots from the original reports because
+the default snapshot flattens suite names.
 
 JSON and compact JSON reports include a `duplicate_reports` object when either
 input contains repeated identities within an individual report. The `baseline`

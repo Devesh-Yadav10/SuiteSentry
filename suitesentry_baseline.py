@@ -6,7 +6,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from suitesentry import inventory
+from suitesentry import add_identity_option, inventory
 
 
 def main(argv=None):
@@ -14,6 +14,7 @@ def main(argv=None):
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path, help="new .xml file outside the source directory")
     parser.add_argument("--manifest", type=Path, help="expected source XML paths, one per line")
+    add_identity_option(parser)
     args = parser.parse_args(argv)
     try:
         if args.output.suffix.lower() != ".xml":
@@ -23,16 +24,30 @@ def main(argv=None):
             raise ValueError("--manifest requires a source report directory")
         if source_is_directory and args.output.resolve().is_relative_to(args.source.resolve()):
             raise ValueError("keep the baseline outside the report directory")
-        tests = inventory(args.source, manifest=args.manifest)
+        tests = inventory(args.source, manifest=args.manifest, identity=args.identity)
         if not tests:
             raise ValueError("cannot snapshot a run without test cases")
-        root = ET.Element("testsuite", name="SuiteSentry baseline")
-        for (cls, name), states in sorted(tests.items()):
+        root = (ET.Element("testsuites") if args.identity == "suite-fallback"
+                else ET.Element("testsuite", name="SuiteSentry baseline"))
+        suites = {(): root}
+        for key, states in sorted(tests.items()):
+            cls, name = key[:2]
+            parent = root
+            if args.identity == "suite-fallback":
+                path = key[2] if not cls else ("SuiteSentry baseline",)
+                for depth, suite_name in enumerate(path, 1):
+                    prefix = path[:depth]
+                    if prefix not in suites:
+                        suites[prefix] = ET.SubElement(parent, "testsuite", name=suite_name)
+                    parent = suites[prefix]
             for state in sorted(states):
-                case = ET.SubElement(root, "testcase", classname=cls, name=name)
+                case = ET.SubElement(parent, "testcase", classname=cls, name=name)
                 if state == "skipped":
                     ET.SubElement(case, "skipped")
-        data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        try:
+            data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        except RecursionError as exc:
+            raise ValueError("suite nesting is too deep to snapshot") from exc
         temporary_path = None
         try:
             with tempfile.NamedTemporaryFile(

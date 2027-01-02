@@ -1,9 +1,11 @@
 import io
 import json
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import suitesentry
 import suitesentry_review as review
@@ -122,9 +124,36 @@ class AdapterTests(unittest.TestCase):
         from examples.pr_summary import summary
         report = suitesentry.compare({("Private", "customer"): {"ran"}}, {})
         body = summary(report)
-        self.assertIn("| missing | 1 |", body)
+        self.assertEqual(body, "\n".join([
+            "<!-- suitesentry-counts-v1 -->", "### SuiteSentry", "",
+            "| Change | Count |", "|---|---:|", "| missing | 1 |",
+            "| newly skipped | 0 |", "| added | 0 |", "| mixed | 0 |",
+        ]))
         self.assertNotIn("Private", body)
         self.assertNotIn("customer", body)
+
+    def test_comment_invalid_categories_fail_before_posting(self):
+        from examples import pr_summary
+        valid = {key: [] for key in ("missing", "newly_skipped", "added", "mixed")}
+        cases = [(key, {k: v for k, v in valid.items() if k != key}) for key in valid]
+        cases.append(("mixed", {**valid, "mixed": {}}))
+        cases.append(("JSON object", []))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.json"
+            for field, report in cases:
+                path.write_text(json.dumps(report), encoding="utf-8")
+                for post in ([], ["--post"]):
+                    with self.subTest(field=field, post=bool(post)):
+                        argv = ["pr_summary.py", str(path), "--repo", "demo/project", "--pr", "1", *post]
+                        stdout, stderr = io.StringIO(), io.StringIO()
+                        with patch.object(sys, "argv", argv), patch.object(pr_summary, "gh") as gh:
+                            with redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
+                                pr_summary.main()
+                            gh.assert_not_called()
+                        self.assertEqual(error.exception.code, 2)
+                        self.assertIn(field, stderr.getvalue())
+                        self.assertNotIn("Traceback", stderr.getvalue())
+                        self.assertEqual(stdout.getvalue(), "")
 
 
 class EmptyRunTests(unittest.TestCase):

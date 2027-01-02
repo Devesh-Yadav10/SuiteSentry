@@ -9,8 +9,12 @@ MARKER = "<!-- suitesentry-counts-v1 -->"
 
 
 def summary(report):
+    if not isinstance(report, dict):
+        raise ValueError("expected a JSON object with report categories")
     lines = [MARKER, "### SuiteSentry", "", "| Change | Count |", "|---|---:|"]
     for key in ("missing", "newly_skipped", "added", "mixed"):
+        if key not in report:
+            raise ValueError(f"missing required category {key}")
         if not isinstance(report[key], list):
             raise ValueError(f"expected a list for {key}")
         lines.append(f"| {key.replace('_', ' ')} | {len(report[key])} |")
@@ -30,7 +34,11 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo) or args.pr <= 0:
         parser.error("expected owner/repo and a positive PR number")
-    body = summary(json.loads(args.report.read_text(encoding="utf-8")))
+    report = json.loads(args.report.read_text(encoding="utf-8"))
+    try:
+        body = summary(report)
+    except ValueError as error:
+        parser.error(str(error))
     if not args.post:
         print(body)
         return

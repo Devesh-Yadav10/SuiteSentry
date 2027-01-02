@@ -72,6 +72,8 @@ SuiteSentry's tests workflow compares unittest discovery on the base and propose
 
 Generate a private report with `suitesentry baseline current --json --report-only > report.json`. Preview with `python examples/pr_summary.py report.json --repo OWNER/REPO --pr 123`. Add `--post` only for an authorized PR. The helper requires an authenticated GitHub CLI user with comment access and updates the user's own marked comment. Use a trusted checkout and device. Never execute fork code with write credentials. Only category counts are sent.
 
+The report must contain the four lists `missing`, `newly_skipped`, `added` and `mixed`. A missing or non-list category exits 2 with the field named on stderr, before any comment is posted. Regenerate the complete JSON report instead of treating a missing category as zero.
+
 ### VS Code development preview
 
 Install the CLI on PATH. Launch `code --extensionDevelopmentPath="$PWD/editors/vscode" .` from a trusted checkout. Run **SuiteSentry: Compare JUnit Reports** and pick the baseline and current files. For sharded runs, use **SuiteSentry: Compare JUnit Folders** and select two directories containing only matching JUnit reports. Each directory is searched recursively. Check the SuiteSentry output channel. The extension uses a local executable with argument arrays. It is not published to the Marketplace.

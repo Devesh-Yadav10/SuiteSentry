@@ -390,6 +390,68 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(data["mixed"]), 1)
         self.assertFalse(data["newly_skipped"])
 
+    def test_duplicate_report_counts_distinguish_shards(self):
+        before, after = self.folder / "before", self.folder / "after"
+        before.mkdir()
+        after.mkdir()
+        case = '<testcase classname="Cart" name="refund"/>'
+        (before / "a.xml").write_text(f"<testsuite>{case * 3}</testsuite>")
+        for filename in ("a.xml", "b.xml"):
+            (after / filename).write_text(f"<testsuite>{case}</testsuite>")
+        self.assertEqual(self.run_cli(before, after, "--json"), 0)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data.pop("duplicate_reports"), {
+            "baseline": [{"report_index": 1, "file": "a.xml", "count": 2}],
+            "current": [],
+        })
+        self.assertEqual(data, compare(inventory(before), inventory(after)))
+        self.assertNotIn(str(self.folder), self.out.getvalue())
+        self.assertEqual(self.run_cli(after, after, "--json"), 0)
+        self.assertNotIn("duplicate_reports", json.loads(self.out.getvalue()))
+
+    def test_duplicate_report_counts_reset_and_disambiguate_basenames(self):
+        before = self.folder / "baseline.xml"
+        before.write_text('<testsuite><testcase classname="Cart" name="refund"/></testsuite>')
+        current = self.folder / "private-directory"
+        current.mkdir()
+        for name, copies in (("first", 2), ("middle", 1), ("third", 3)):
+            shard = current / name
+            shard.mkdir()
+            cases = '<testcase classname="Cart" name="refund"/>' * copies
+            (shard / "run.xml").write_text(f"<testsuite>{cases}</testsuite>")
+        self.assertEqual(self.run_cli(before, current, "--json"), 0)
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["duplicate_reports"], {"baseline": [], "current": [
+            {"report_index": 1, "file": "run.xml", "count": 1},
+            {"report_index": 3, "file": "run.xml", "count": 2},
+        ]})
+        self.assertNotIn("private-directory", self.out.getvalue())
+        self.assertNotIn(str(self.folder), self.out.getvalue())
+        self.assertEqual(self.run_cli(before, current, "--compact-json"), 0)
+        self.assertEqual(json.loads(self.out.getvalue()), data)
+
+    def test_duplicate_report_counts_preserve_mixed_and_loss_decisions(self):
+        before = self.folder / "baseline.xml"
+        before.write_text('<testsuite><testcase classname="Cart" name="refund"/>'
+                          '<testcase classname="Cart" name="coupon"/></testsuite>')
+        self.file.write_text('<testsuites><testsuite>'
+                             '<testcase classname="Cart" name="refund"><skipped/></testcase>'
+                             '</testsuite><testsuite>'
+                             '<testcase classname="Cart" name="refund"><failure/></testcase>'
+                             '<testcase classname="Other" name="refund"/>'
+                             '</testsuite></testsuites>')
+        for flags, status in (((), 1), (("--report-only",), 0)):
+            with self.subTest(flags=flags):
+                self.assertEqual(self.run_cli(before, self.file, "--json", *flags), status)
+                data = json.loads(self.out.getvalue())
+                self.assertEqual(data.pop("duplicate_reports"), {"baseline": [], "current": [
+                    {"report_index": 1, "file": "run.xml", "count": 1},
+                ]})
+                self.assertEqual(data, compare(inventory(before), inventory(self.file)))
+                self.assertEqual(data["mixed"], [{"classname": "Cart", "name": "refund"}])
+                self.assertEqual(data["missing"], [{"classname": "Cart", "name": "coupon"}])
+                self.assertEqual(data["newly_skipped"], [])
+
     def test_move_between_shards(self):
         for i, name in enumerate(["coupon", "tax", "refund"]):
             (self.folder / f"{i}.xml").write_text(f'<testsuite><testcase classname="Cart" name="{name}"/></testsuite>')

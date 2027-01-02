@@ -175,6 +175,19 @@ flowchart TD
 
 The exact pair (classname, name) identifies a test. Missing class names become empty strings. File paths and suite names do not affect matching. A rename looks like a removal and an addition. Repeated identities collapse, so reporters that omit class names can hide differences. A skipped and executed copy in the current run appears under mixed and counts as executed. This cannot establish flakiness.
 
+JSON and compact JSON reports include a `duplicate_reports` object when either
+input contains repeated identities within an individual report. The `baseline`
+and `current` lists contain only reports with at least one duplicate, for example
+`{"report_index": 1, "file": "run.xml", "count": 2}` for three occurrences of
+one identity in the first report. `report_index` is one-based in sorted report
+order for each input (1 for a single file), so matching basenames remain
+separate. Only the basename, never the full report path, is included. An
+identity present once in each of two shards is not a duplicate for this purpose.
+If neither input has within-file repeats, the field is absent. Counts are
+informational, not a diagnosis of invalid XML or flakiness; snapshots that preserve
+both skipped and executed copies may legitimately contain repeats. They do not
+change the merged inventory, loss decisions or exit codes.
+
 If a testcase name is missing or blank, the error identifies the report and the
 one-based position of the testcase within that file, counting nested suites in
 document order. For example, `unnamed testcase #2` refers to the second testcase.

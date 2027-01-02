@@ -103,7 +103,10 @@ def inventory(path, *, manifest=None, duplicate_reports=None, identity="default"
     else:
         files = [path]
     if not files:
-        raise ValueError(f"{path}: no XML reports")
+        raise ValueError(
+            f"{path}: no XML reports "
+            "(discovers .xml files recursively; or pass a single file explicitly)"
+        )
     tests = defaultdict(set)
     for report_index, file in enumerate(files, 1):
         seen = set()
@@ -117,7 +120,10 @@ def inventory(path, *, manifest=None, duplicate_reports=None, identity="default"
                         raise ValueError("empty XML report") from exc
                     raise
             if tag(root) not in {"testsuites", "testsuite"}:
-                raise ValueError("expected testsuite or testsuites")
+                raise ValueError(
+                    "expected testsuite or testsuites root element; "
+                    "move non-JUnit XML files out of the input directory"
+                )
             position = 0
             for position, (case, path_names) in enumerate(_cases(root, identity), 1):
                 name = case.get("name", "")

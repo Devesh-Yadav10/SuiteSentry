@@ -609,6 +609,46 @@ class Tests(unittest.TestCase):
         self.assertEqual(report["current"], 2)
         self.assertEqual(report["missing"], [{"classname": "Cart", "name": "coupon"}])
 
+    def test_non_junit_xml_in_directory_gives_actionable_hint_without_partial_report(self):
+        (self.folder / "a.xml").write_text('<testsuite><testcase classname="Cart" name="tax"/></testsuite>')
+        coverage = self.folder / "coverage.xml"
+        coverage.write_text('<coverage secret="private-marker"/>')
+        for side, args in (
+            ("baseline", (self.folder, self.after, "--json", "--report-only")),
+            ("current", (self.before, self.folder, "--json", "--report-only")),
+        ):
+            with self.subTest(side=side):
+                self.assertEqual(self.run_cli(*args), 2)
+                self.assertEqual(self.out.getvalue(), "")
+                error = self.err.getvalue()
+                self.assertTrue(error.startswith(f"suitesentry: {side}: "))
+                self.assertIn(coverage.name, error)
+                self.assertIn("expected testsuite or testsuites", error)
+                self.assertIn("move non-JUnit XML files out of the input directory", error)
+                self.assertNotIn("private-marker", error)
+                self.assertNotIn("<coverage", error)
+
+    def test_empty_and_non_xml_directories_explain_discovery(self):
+        empty_dir = self.folder / "empty"
+        empty_dir.mkdir()
+        notes_dir = self.folder / "notes_only"
+        notes_dir.mkdir()
+        (notes_dir / "notes.txt").write_text("not an xml report")
+        for target in (empty_dir, notes_dir):
+            for side, args in (
+                ("baseline", (target, self.after, "--json")),
+                ("current", (self.before, target, "--json")),
+            ):
+                with self.subTest(target=target.name, side=side):
+                    self.assertEqual(self.run_cli(*args), 2)
+                    self.assertEqual(self.out.getvalue(), "")
+                    error = self.err.getvalue()
+                    self.assertTrue(error.startswith(f"suitesentry: {side}: "))
+                    self.assertIn(str(target), error)
+                    self.assertIn("no XML reports", error)
+                    self.assertIn(".xml", error)
+                    self.assertIn("single file", error)
+
     def test_unknown_xml_encoding_has_a_safe_actionable_error(self):
         self.file.write_bytes(b'<?xml version="1.0" encoding="x-private-codec"?>'
                               b'<testsuite><testcase name="private-fixture"/></testsuite>')

@@ -1,0 +1,12 @@
+<testsuites>
+  <testsuite name="phpunit.xml" tests="2" failures="0" errors="0" skipped="0">
+    <testsuite name="unit" tests="2" failures="0" errors="0" skipped="0">
+      <testsuite name="Demo\CartTest" tests="2" failures="0" errors="0" skipped="0">
+        <testsuite name="Demo\CartTest::testTotal" tests="2" failures="0" errors="0" skipped="0">
+          <testcase name="testTotal with data set &quot;standard cart&quot;" class="Demo\CartTest" classname="Demo.CartTest" />
+          <testcase name="testTotal with data set &quot;discount cart&quot;" class="Demo\CartTest" classname="Demo.CartTest" />
+        </testsuite>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

@@ -2,10 +2,10 @@
 import io
 import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from suitesentry import main
+from suitesentry import inventory, main
 
 
 class ReporterTests(unittest.TestCase):
@@ -31,3 +31,24 @@ class ReporterTests(unittest.TestCase):
                     self.assertEqual(report[category], [{"classname": cls, "name": name}])
                 self.assertEqual(report["added"], [])
                 self.assertEqual(report["mixed"], [])
+
+    def test_phpunit_data_set_identities(self):
+        root = Path(__file__).parent / "examples" / "reporters" / "phpunit"
+        before, after = root / "before.xml", root / "after.xml"
+        kept = ("Demo.CartTest", 'testTotal with data set "standard cart"')
+        removed = ("Demo.CartTest", 'testTotal with data set "discount cart"')
+
+        self.assertEqual(inventory(before), {kept: {"ran"}, removed: {"ran"}})
+        self.assertEqual(inventory(after), {kept: {"ran"}})
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            self.assertEqual(main([str(before), str(after), "--json"]), 1)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertEqual(json.loads(stdout.getvalue()), {
+            "baseline": 2,
+            "current": 1,
+            "missing": [{"classname": removed[0], "name": removed[1]}],
+            "newly_skipped": [],
+            "added": [],
+            "mixed": [],
+        })

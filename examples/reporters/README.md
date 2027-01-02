@@ -1,7 +1,8 @@
-# Compare JUnit reports from five test runners
+# Compare JUnit reports from six test runners
 
-Each pair starts with three executed identities. The second run removes one
-and skips another. From the SuiteSentry repository root, try these independently.
+The first five pairs start with three executed identities. The second run removes
+one and skips another. The PHPUnit pair keeps one data set and removes another.
+From the SuiteSentry repository root, try these independently.
 
 ```bash
 python suitesentry.py examples/reporters/vitest/{before,after}.xml --json
@@ -9,12 +10,14 @@ python suitesentry.py examples/reporters/playwright/{before,after}.xml --json
 python suitesentry.py examples/reporters/gradle/{before,after} --json
 python suitesentry.py examples/reporters/go/{before,after}.xml --json
 python suitesentry.py examples/reporters/dotnet/{before,after}.xml --json
+python suitesentry.py examples/reporters/phpunit/{before,after}.xml --json
 ```
 
 Each command exits 1 for test loss. Add `--report-only` to inspect without failing.
 Run `python -m unittest test_reporters` to check the exact identities and status
-without installing any of these tools. The XML comes from synthetic runs with
-timings, host information, logs, properties and free text removed.
+without installing any of these tools. The first five examples come from synthetic
+runs with timings, host information, logs, properties and free text removed. The
+PHPUnit pair is hand-authored, as described below.
 
 ## Regenerate reports
 
@@ -150,3 +153,24 @@ dotnet test --logger "junit;LogFilePath=$PWD/before.xml"
 sed -i '/Remove/d;s/Fact\] public void Pause/Fact(Skip="paused")] public void Pause/' Smoke.cs
 dotnet test --logger "junit;LogFilePath=$PWD/after.xml"
 ```
+
+### PHPUnit 12
+
+PHPUnit's [JUnit export option](https://docs.phpunit.de/en/12.5/cli-options.html#logging)
+writes a report to a file. With PHPUnit installed in a PHP project, run the
+following command before and after removing a data set from a test's
+[data provider](https://docs.phpunit.de/en/12.5/writing-tests-for-phpunit.html#data-providers):
+
+```bash
+vendor/bin/phpunit --log-junit before.xml
+# Remove one named data set without changing the other one's name.
+vendor/bin/phpunit --log-junit after.xml
+```
+
+The bundled pair is hand-authored synthetic XML, modeled on the nested suite
+structure and named data sets in the [PHPUnit 12 JUnit report example](https://github.com/sebastianbergmann/phpunit/issues/6162).
+It omits timings, file paths and other incidental metadata; it is not a captured
+PHPUnit run. The full name `testTotal with data set "discount cart"` under
+`Demo.CartTest` is missing from the second report, while
+`testTotal with data set "standard cart"` still runs. SuiteSentry exits 1.
+PHP and PHPUnit are not needed to compare the checked-in XML.

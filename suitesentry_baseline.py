@@ -48,18 +48,20 @@ def main(argv=None):
             data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
         except RecursionError as exc:
             raise ValueError("suite nesting is too deep to snapshot") from exc
-        temporary_path = None
         try:
-            with tempfile.NamedTemporaryFile(
-                mode="wb", dir=args.output.parent, delete=False
-            ) as stream:
-                temporary_path = Path(stream.name)
+            stream = tempfile.NamedTemporaryFile(mode="wb", dir=args.output.parent, delete=False)
+        except FileNotFoundError as exc:
+            raise ValueError(
+                f"output directory does not exist: {args.output.parent}; create it first"
+            ) from exc
+        temporary_path = Path(stream.name)
+        try:
+            with stream:
                 stream.write(data)
             # Publish only after a successful close, without replacing a race winner.
             os.link(temporary_path, args.output)
         finally:
-            if temporary_path is not None:
-                temporary_path.unlink()
+            temporary_path.unlink()
     except FileExistsError:
         print(
             f"suitesentry-baseline: baseline already exists: {args.output}; choose a new filename",

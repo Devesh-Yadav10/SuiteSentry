@@ -37,6 +37,24 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual([r["ruleId"] for r in report["runs"][0]["results"]],
                          ["missing", "newly_skipped"])
 
+    def test_sarif_has_no_warnings_for_added_tests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            before = Path(folder) / "before.xml"
+            after = Path(folder) / "after.xml"
+            case = '<testcase classname="Cart" name="{name}" />'
+            before.write_text(f"<testsuite>{case.format(name='checkout')}</testsuite>", encoding="utf-8")
+            after.write_text(
+                f"<testsuite>{case.format(name='checkout')}{case.format(name='refund')}</testsuite>",
+                encoding="utf-8",
+            )
+            with redirect_stdout(io.StringIO()) as output:
+                status = suitesentry.main([str(before), str(after), "--sarif"])
+            self.assertEqual(status, 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(len(report["runs"]), 1)
+            self.assertEqual(report["runs"][0]["tool"]["driver"]["name"], "SuiteSentry")
+            self.assertEqual(report["runs"][0]["results"], [])
+
     def test_html_is_inert(self):
         diff = suitesentry.compare({("", "<script>alert(1)</script>"): {"ran"}}, {})
         self.assertIn("&lt;script&gt;", review.dashboard(diff))

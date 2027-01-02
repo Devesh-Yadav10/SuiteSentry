@@ -108,6 +108,73 @@ class Tests(unittest.TestCase):
             self.assertEqual(baseline(args), 2)
         self.assertEqual(self.file.read_bytes(), b"existing baseline")
 
+    def test_missing_and_empty_manifest_diagnostics_for_both_commands(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        before = self.folder / "before.xml"
+        before.write_text('<testsuite><testcase name="a"/></testsuite>')
+        (reports / "one.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        args = ["--manifest", str(manifest)]
+        for empty, diagnostic in ((False, "manifest not found"), (True, "empty manifest")):
+            if empty:
+                manifest.write_text("")
+            with self.subTest(empty=empty):
+                self.assertEqual(self.run_cli(before, reports, *args, "--json"), 2)
+                self.assertEqual(self.out.getvalue(), "")
+                self.assertTrue(self.err.getvalue().startswith("suitesentry: current: "))
+                self.assertIn(str(manifest), self.err.getvalue())
+                self.assertIn(diagnostic, self.err.getvalue())
+
+                with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(baseline([str(reports), str(self.file), *args]), 2)
+                self.assertEqual(out.getvalue(), "")
+                self.assertIn(str(manifest), err.getvalue())
+                self.assertIn(diagnostic, err.getvalue())
+                self.assertFalse(self.file.exists())
+
+    def test_manifest_requires_the_correct_report_directory_on_both_commands(self):
+        before = self.folder / "before.xml"
+        current = self.folder / "current.xml"
+        for report in (before, current):
+            report.write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_text("current.xml\n")
+        args = ["--manifest", str(manifest)]
+        self.assertEqual(self.run_cli(before, current, *args, "--json"), 2)
+        self.assertEqual(self.out.getvalue(), "")
+        self.assertIn("--manifest requires a current report directory", self.err.getvalue())
+
+        with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(baseline([str(current), str(self.file), *args]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("--manifest requires a source report directory", err.getvalue())
+        self.assertFalse(self.file.exists())
+
+        self.assertEqual(self.run_cli(before, current, "--json"), 0)
+        self.assertEqual(json.loads(self.out.getvalue())["current"], 1)
+        self.assertEqual(baseline([str(current), str(self.file)]), 0)
+        self.assertEqual(inventory(self.file), inventory(current))
+
+    def test_other_manifest_read_errors_are_preserved(self):
+        reports = self.folder / "reports"
+        reports.mkdir()
+        (reports / "one.xml").write_text('<testsuite><testcase name="a"/></testsuite>')
+        manifest = self.folder / "expected.txt"
+        manifest.write_text("one.xml\n")
+        args = ["--manifest", str(manifest)]
+        with patch.object(Path, "read_text", side_effect=PermissionError("permission denied")):
+            self.assertEqual(self.run_cli(self.before, reports, *args, "--json"), 2)
+            self.assertEqual(self.out.getvalue(), "")
+            self.assertIn("permission denied", self.err.getvalue())
+            self.assertNotIn("manifest not found", self.err.getvalue())
+
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(baseline([str(reports), str(self.file), *args]), 2)
+            self.assertIn("permission denied", err.getvalue())
+            self.assertNotIn("manifest not found", err.getvalue())
+            self.assertFalse(self.file.exists())
+
     def test_missing_shards_in_manifest_order_for_both_commands(self):
         reports = self.folder / "reports"
         reports.mkdir()

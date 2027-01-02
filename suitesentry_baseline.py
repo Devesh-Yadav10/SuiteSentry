@@ -18,7 +18,10 @@ def main(argv=None):
     try:
         if args.output.suffix.lower() != ".xml":
             raise ValueError("use a .xml filename for the baseline so directory scans can find it")
-        if args.source.is_dir() and args.output.resolve().is_relative_to(args.source.resolve()):
+        source_is_directory = args.source.is_dir()
+        if args.manifest is not None and not source_is_directory:
+            raise ValueError("--manifest requires a source report directory")
+        if source_is_directory and args.output.resolve().is_relative_to(args.source.resolve()):
             raise ValueError("keep the baseline outside the report directory")
         tests = inventory(args.source, manifest=args.manifest)
         if not tests:

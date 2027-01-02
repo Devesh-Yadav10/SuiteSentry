@@ -24,7 +24,10 @@ def check_shards(directory, manifest):
     """Check expected reports against the same discovery rules as inventory."""
     if not directory.is_dir():
         raise ValueError("--manifest requires a current report directory")
-    expected = manifest.read_text(encoding="utf-8-sig").splitlines()
+    try:
+        expected = manifest.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError as exc:
+        raise ValueError(f"{manifest}: manifest not found") from exc
     if not expected:
         raise ValueError(f"{manifest}: empty manifest")
     for line, name in enumerate(expected, 1):
